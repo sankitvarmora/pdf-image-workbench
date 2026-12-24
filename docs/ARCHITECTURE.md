@@ -32,12 +32,11 @@ The site is free for everyone, with no accounts, plans or payments, so nothing h
               │ Cloudflare R2 + CDN:         │    │  Go workers (queue in Redis/Valkey)            │
               │  WASM engines, ML models,    │    │  Sandboxes: LibreOffice, Tesseract (no network)│
               │  OCR language data           │    │  OCR/structure worker (Python, V1/V2)          │
-              └──────────────────────────────┘    │  Managed PostgreSQL (+ pgvector)               │
+              └──────────────────────────────┘    │  Managed PostgreSQL                            │
                                                   │  Spaces (S3): job files, auto-deleted ≤ 1 h    │
-                                                  └──────┬────────────────────────────┬────────────┘
-                                                         │                            │
-                                              LLM API (zero data         Sentry · Umami · uptime
-                                              retention)
+                                                  └───────────────────────────────────┬────────────┘
+                                                                                      │
+                                                                         Sentry · Umami · uptime
 ```
 
 ### 1.1 Key decisions
@@ -52,7 +51,7 @@ The site is free for everyone, with no accounts, plans or payments, so nothing h
 | D6 | Queue and job state in **Redis** (Valkey), not Postgres | Jobs live for an hour at most, and Redis deletes them by itself. The same Redis holds the rate limits. Server tools then need no database. |
 | D7 | Uploads go **through the API**, downloads come straight from object storage by signed URL | One request makes a job, and a file is checked before it is stored. The cost is that the API carries the uploads. |
 | D8 | Host the backend in **India (Bangalore)** | Latency for Indian users; data-residency story for privacy-conscious offices. |
-| D9 | AI tools send **extracted text, not files** | Text is extracted in the browser (PDF.js / tesseract.js). Smaller uploads, less exposure. |
+| D9 | **No feature that needs an LLM** | Decided December 2026. No document text goes to another company, and there is no cost per request. |
 | D10 | **No AGPL** code anywhere. **No GPL/non-commercial** code shipped to the browser | Licence policy, §3. |
 
 ### 1.2 Usage limits
@@ -197,16 +196,7 @@ All licences must be re-checked by the licence CI job (§3.3) whenever versions 
 
 ### 2.7 AI tools
 
-All AI tools are ☁️ and opt-in. **Text is extracted in the browser** (PDF.js, or tesseract.js for scans) and only the text is sent. The Go API calls the LLM through a provider interface (`internal/ai/provider`), so the vendor can be swapped. Use a provider tier with **zero data retention and no training on inputs**, written into the contract.
-
-| Tool | Release | Implementation | Libraries / services |
-|---|---|---|---|
-| Summarise PDF | V1 | Chunk → map-reduce summary; English/Hindi output | LLM API |
-| Chat with PDF | V2 | Chunk → embeddings → **pgvector** (session-scoped, deleted after 1 h) → retrieve → answer with page cites; SSE streaming | LLM + embeddings API; pgvector (PostgreSQL licence) |
-| Translate PDF | V2 | Translate text blocks; rebuild the PDF with harfbuzzjs + Noto (layout kept where possible). Later: self-host **IndicTrans2** (MIT) on GPU for cost | LLM or IndicTrans2 |
-| Question generator | V2 | Structured JSON output (MCQ / flashcards) | LLM |
-| Smart rename / sort scans | V2 | First-page text → name/category suggestions | LLM (small model) |
-| Invoice data extraction | V2 | JSON-schema extraction + GSTIN checksum/regex validation in Go → CSV | LLM; own validator |
+**No feature may need an LLM** (decided December 2026). That rules out summaries, chat, translation, question generation, smart renaming and invoice extraction. The AI category holds only Extract text, Remove background and Upscale image, which use the engines in this section.
 
 ### 2.8 Platform pieces
 
@@ -374,7 +364,6 @@ pdf-image-workbench/
 │   │   │   ├── jobs/                     # job lifecycle, presigned URLs, SSE progress
 │   │   │   ├── processors/               # one per server tool: office2pdf, pdf2docx, ocr, upscale…
 │   │   │   ├── storage/                  # S3 client, key scheme, deleter
-│   │   │   ├── ai/ provider/ chat/       # LLM provider interface, chunking, pgvector
 │   │   │   └── config/
 │   │   ├── db/
 │   │   │   ├── migrations/               # goose
@@ -396,7 +385,7 @@ pdf-image-workbench/
 
 ## 6. API
 
-Base: `https://api.<domain>/v1`. JSON over HTTPS. There is no login, and no cookie that identifies a visitor. Creating a job or an AI session returns a random secret token, and later calls for it must send that token as `Authorization: Bearer`. Errors use RFC 9457 problem JSON.
+Base: `https://api.<domain>/v1`. JSON over HTTPS. There is no login, and no cookie that identifies a visitor. Creating a job returns a random secret token, and later calls for it must send that token as `Authorization: Bearer`. Errors use RFC 9457 problem JSON.
 
 **MVP note:** MVP has no server tools, so only the endpoints marked **MVP** need to exist at launch.
 
@@ -424,21 +413,9 @@ Base: `https://api.<domain>/v1`. JSON over HTTPS. There is no login, and no cook
 - A wrong token, an unknown job and an expired job all answer 404, so nobody can find out which jobs exist.
 - Server tools: `word-to-pdf`, `excel-to-pdf`, `powerpoint-to-pdf`, `pdf-to-word`, `ocr-pdf`, and `merge-pdf` as the fallback in §2.3. The website uses all but the last.
 
-### 6.3 AI
-
-| Method | Path | Purpose | Release |
-|---|---|---|---|
-| POST | `/ai/summarize` | `{text, pages, style, lang}` → summary (SSE) | V1 |
-| POST | `/ai/chat/sessions` | Upload extracted text chunks → embed → `{sessionId, token}` (1 h TTL) | V2 |
-| POST | `/ai/chat/sessions/{id}/messages` | Ask → streamed answer with page cites | V2 |
-| DELETE | `/ai/chat/sessions/{id}` | Delete now | V2 |
-| POST | `/ai/translate` | Text blocks → translated blocks | V2 |
-| POST | `/ai/questions` | Text → MCQs/flashcards | V2 |
-| POST | `/ai/extract/invoice` | Text → validated JSON | V2 |
-
 ---
 
-## 7. Database (PostgreSQL 16 + pgvector)
+## 7. Database (PostgreSQL 16)
 
 Timestamps are `timestamptz`. IDs are UUIDv7 (time-ordered). **No file names, file contents or visitor identities are stored.**
 
@@ -466,23 +443,6 @@ CREATE TABLE preset_reports (
   message     text,
   created_at  timestamptz NOT NULL DEFAULT now(),
   resolved_at timestamptz
-);
-
--- AI (V1/V2) --------------------------------------------------------------------
-CREATE EXTENSION IF NOT EXISTS vector;
-CREATE TABLE ai_sessions (
-  id          uuid PRIMARY KEY,
-  token_hash  bytea NOT NULL UNIQUE,
-  created_at  timestamptz NOT NULL DEFAULT now(),
-  expires_at  timestamptz NOT NULL                   -- +1h; janitor deletes the session + chunks
-);
-CREATE TABLE ai_chunks (
-  session_id  uuid NOT NULL REFERENCES ai_sessions(id) ON DELETE CASCADE,
-  idx         int  NOT NULL,
-  page        int,
-  content     text NOT NULL,
-  embedding   vector(1024),
-  PRIMARY KEY (session_id, idx)
 );
 
 -- Ops -----------------------------------------------------------------------------
@@ -551,16 +511,12 @@ A tool error, a crash or a timeout ends the job, because it would only happen ag
 
 **Logs:** never log storage keys together with IP addresses, and never log file names or content.
 
-### 8.3 AI data
-
-Only extracted text is sent. `ai_sessions`/`ai_chunks` expire after 1 h and the janitor deletes them. The LLM vendor has zero retention and no training (contractual). Prompts and responses aren't logged; only token counts.
-
 ---
 
 ## 9. Security essentials
 
 - Cloudflare WAF and rate limits in front of the API; the API also limits requests per IP address (IPv6 by /64). This only stops abuse and is the same for everyone. The address is kept in Redis until the window ends, 10 minutes at most, and never with a job. Set `TRUSTED_PROXIES` in production, or all visitors behind the load balancer share one limit.
-- Job and AI session tokens: random 256-bit values, stored hashed, useless once the job or session expires (1 h).
+- Job tokens: random 256-bit values, stored hashed, useless once the job expires (1 h).
 - Secrets in the DO/GitHub secret stores; least-privilege Spaces keys (object read/write/delete on `jobs/` only).
 - Dependency and licence scanning in CI; container image scanning (Trivy, Apache-2.0).
 - HTML/URL → PDF: SSRF guard (§2.5).
@@ -590,7 +546,7 @@ Only extracted text is sent. `ai_sessions`/`ai_chunks` expire after 1 h and the 
 
 ### 10.2 Monthly cost estimate
 
-Rough estimates in USD (₹ at ~₹88/$). They are based on published starting prices and **must be checked in each provider's calculator before committing**. Usage-based items (AI, a PDF→Office API) scale with traffic, so each needs a fixed monthly budget. When it is spent, the tool is paused for everyone.
+Rough estimates in USD (₹ at ~₹88/$). They are based on published starting prices and **must be checked in each provider's calculator before committing**. Usage-based items (a PDF→Office API, a GPU) scale with traffic, so each needs a fixed monthly budget. When it is spent, the tool is paused for everyone.
 
 | Item | MVP | V1 (~0.5–1M MAU) | V2 (1M+ MAU) |
 |---|---|---|---|
@@ -603,14 +559,13 @@ Rough estimates in USD (₹ at ~₹88/$). They are based on published starting p
 | Spaces (object storage + transfer) | — | $5–10 | $10–30 |
 | Umami droplet | $6 | $6 | $12 |
 | Sentry / uptime / logs | $0 | $26 | $26–80 |
-| LLM API (capped by a monthly budget) | — | ~$50–150 | ~$300–800 |
 | PDF→Office commercial API (if chosen) | — | ~$0–100 | ~$100–300 |
 | Domain, misc | ~$2 | ~$2 | ~$5 |
-| **Total / month** | **≈ $50–55 (≈ ₹4,500)** | **≈ $410–810 (≈ ₹36k–71k)** | **≈ $1.2k–2.8k (≈ ₹1.1–2.4 lakh)** |
+| **Total / month** | **≈ $50–55 (≈ ₹4,500)** | **≈ $360–660 (≈ ₹32k–58k)** | **≈ $0.9k–2k (≈ ₹0.8–1.8 lakh)** |
 
 **No income from visitors:** the site is free, so these costs aren't covered by users. How they are funded is an open question in PRD §10. The MVP total is small because its tools all run in the browser. Agree a budget before adding server or AI tools.
 
-**Cost levers:** keep tools local (the biggest lever); serve engines from R2, not Vercel; queue server jobs at peak instead of scaling; cache AI summaries per document hash (only when the user opts in); move translation to self-hosted IndicTrans2 when volume justifies a GPU.
+**Cost levers:** keep tools local (the biggest lever); serve engines from R2, not Vercel; queue server jobs at peak instead of scaling.
 
 ---
 
@@ -632,7 +587,6 @@ Rough estimates in USD (₹ at ~₹88/$). They are based on published starting p
 | ADR-2 | PDF/A | Artifex Ghostscript licence · commercial SDK · defer | V2 |
 | ADR-3 | Edit PDF text | Commercial SDK · local whiteout-and-retype only | V2 |
 | ADR-4 | HEIC support | Native only · libheif-js (LGPL) · server · after patent review | V1 |
-| ADR-5 | LLM vendor and region | Compare zero-retention terms, Hindi quality, ₹ cost | V1 |
 | ADR-6 | Ads on tool pages vs cross-origin isolation | No ads on tool pages · COEP-compatible ad provider | MVP |
 | ADR-7 | Server region | DO BLR1 (default) · AWS ap-south-1 if enterprise customers ask | V1 |
 

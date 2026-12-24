@@ -15,6 +15,7 @@ Read before building:
 ## Rules
 
 - The site is free for all, no auth or payments. Never add login, plans or paywalls.
+- Never add a feature that needs an LLM API, such as chat, summaries or translation.
 - Always follow `docs/DESIGN.md` and match the images in `docs/designs/`. If they disagree on a token or size, `DESIGN.md` wins.
 - One feature per branch. Run lint + build before every commit.
 - Update this file when you add a new pattern or command.

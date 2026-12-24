@@ -146,16 +146,7 @@ The site is **100% free for everyone**. There is no login, no signup, no paid pl
 
 ### 4.5 AI tools
 
-All AI tools are ☁️, opt-in, and come with a clear notice: "This file will be sent to our server for AI processing and deleted within 1 hour. It is never used for training."
-
-| Feature | Description | Release |
-|---|---|---|
-| Summarise PDF | Short / detailed / bullet summary; English and Hindi output | V1 |
-| Chat with PDF | Ask questions; answers cite page numbers | V2 |
-| Translate PDF | English ↔ Indian languages; keeps the layout where possible | V2 |
-| Question generator | MCQs or flashcards from notes (students) | V2 |
-| Smart rename / sort scans | Suggests file names and groups invoices or receipts | V2 |
-| Invoice data extraction | Pulls GSTIN, totals and dates into CSV | V2 |
+**No feature may need an LLM** (decided December 2026). That rules out summaries, chat, translation, question generation, smart renaming and invoice extraction. The AI category holds Extract text, Remove background and Upscale image, listed in the sections above.
 
 ### 4.6 Platform features (cross-cutting)
 
@@ -370,8 +361,8 @@ The limits are the same for every visitor and every tool.
 | Phase | Timing | Scope |
 |---|---|---|
 | **MVP** | Month 0–3 | Local PDF core (merge, split, compress + target size, organise, rotate, protect/unlock); image core (compress/resize/crop/convert, exam photo maker); image ↔ PDF; camera scan; Hindi UI; PWA; home, tool, hub, blog, how-it-works, legal pages. |
-| **V1** | Month 4–6 | Saved presets on the device; Office converters (server); OCR + Indian languages; sign/fill/watermark/page numbers/crop; remove background; passport photo sheet; AI summary |
-| **V2** | Month 7–12 | Workflows, redact, compare, edit text, PDF/A; upscale/cleanup; chat/translate PDF; more languages; native app evaluation |
+| **V1** | Month 4–6 | Saved presets on the device; Office converters (server); OCR + Indian languages; sign/fill/watermark/page numbers/crop; remove background; passport photo sheet |
+| **V2** | Month 7–12 | Workflows, redact, compare, edit text, PDF/A; upscale/cleanup; more languages; native app evaluation |
 
 ---
 

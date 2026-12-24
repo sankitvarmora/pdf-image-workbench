@@ -696,9 +696,7 @@ Keep this list in one data file that feeds the tools grid, mega menu, phone menu
 | `convert` | HEIC to JPG | `image-down` | Open iPhone photos anywhere |
 | `convert` | HTML to PDF | `file-code` | Save a web page as a PDF * |
 | `ai` | Extract text | `scan-text` | Copy the words out of a scan |
-| `ai` | Summarize PDF | `list-collapse` | Get the main points quickly * |
 | `ai` | Remove background | `eraser` | Cut out the main subject |
-| `ai` | Translate PDF | `languages` | Read a PDF in your language * |
 | `ai` | Upscale image | `wand-sparkles` | Make a small picture larger * |
 
 Category icons: PDF `file-text`, Image `image`, Convert `arrow-right-left`, AI `sparkles`.
