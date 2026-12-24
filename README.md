@@ -2,7 +2,7 @@
 
 A privacy-first website of PDF and image tools: merge, compress, convert, resize, scan, OCR and more. Tools run in the user's browser when they can, so files stay on the device. The others say so, and delete files after 1 hour. It is free for everyone, with no signup. It is built for India first, with exam photo presets, KB-exact compression and a Hindi UI.
 
-**Status:** six tools are built. Merge PDF runs in the browser. Word, Excel and PowerPoint to PDF, PDF to Word, and OCR (English and Hindi) use the API.
+**Status:** seven tools are built. Merge PDF and Compress PDF run in the browser. Word, Excel and PowerPoint to PDF, PDF to Word, and OCR (English and Hindi) use the API.
 
 **Stack:** Next.js, TypeScript, Tailwind CSS, shadcn/ui, Go, Redis (Valkey) and S3-compatible storage. PostgreSQL later.
 

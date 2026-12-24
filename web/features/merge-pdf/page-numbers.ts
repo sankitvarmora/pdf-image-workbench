@@ -1,7 +1,7 @@
 import { PDFDict, PDFName, type PDFContext, type PDFRef } from 'pdf-lib';
-import { asNumber, childDict } from './pdf-objects';
+import { asNumber, childDict } from '@/lib/pdf/pdf-objects';
 import { wrapContent } from './page-size';
-import { visibleBox } from './source-pdf';
+import { visibleBox } from '@/lib/pdf/source-pdf';
 
 const fontName = 'PageNumberFont';
 /** Every digit in Helvetica has this width, as a share of the font size. */

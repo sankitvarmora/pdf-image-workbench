@@ -122,7 +122,8 @@ export const tools: readonly Tool[] = [
     category: 'pdf',
     accepts: ['pdf'],
     description: 'Make a PDF smaller to send',
-    status: 'planned',
+    intro: 'Make a PDF smaller, or fit it under a size limit such as 200 KB.',
+    status: 'live',
   },
   {
     name: 'Sign PDF',

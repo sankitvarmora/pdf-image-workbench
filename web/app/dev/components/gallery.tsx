@@ -161,6 +161,19 @@ export function Gallery() {
             focusTitle={false}
           />
         ))}
+        <DownloadState
+          status="ready"
+          fileName="marksheets-small.pdf"
+          noun="PDF"
+          result={{
+            ...result,
+            note: 'We couldn’t get it under 100 KB. This is the smallest we can make it.',
+          }}
+          onDownload={noop}
+          anotherLabel="Compress another"
+          onAnother={noop}
+          focusTitle={false}
+        />
       </Group>
 
       <Group title="NextTools" columns="lg:grid-cols-2">

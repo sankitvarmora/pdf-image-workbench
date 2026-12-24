@@ -9,7 +9,7 @@ import {
   type PDFContext,
 } from 'pdf-lib';
 import type { PageCopier } from './page-copier';
-import { childDict, childItems } from './pdf-objects';
+import { childDict, childItems } from '@/lib/pdf/pdf-objects';
 
 /**
  * Collects the fillable forms of every file into one, so they still work. Two files can use

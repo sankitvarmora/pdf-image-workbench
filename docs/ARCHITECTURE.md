@@ -123,8 +123,8 @@ All licences must be re-checked by the licence CI job (§3.3) whenever versions 
 |---|---|---|---|---|
 | Merge PDF | MVP | 🖥️ | Own copier on top of pdf-lib's objects in a Web Worker, so links, bookmarks and forms survive (`copyPages` breaks them) | pdf-lib (MIT), PDF.js thumbnails (Apache-2.0) |
 | Split PDF | MVP | 🖥️ | Ranges / every N → multiple docs → ZIP | pdf-lib, fflate (MIT) |
-| Compress PDF | MVP | 🖥️ | 1) Walk image XObjects, decode, downsample (pica), re-encode with MozJPEG at a chosen quality. 2) qpdf: object streams + recompress streams + remove unused objects. 3) Strip metadata/thumbnails (optional) | pdf-lib, pica, jSquash MozJPEG (Apache-2.0), qpdf.wasm (Apache-2.0) |
-| Compress PDF to target size | MVP | 🖥️ | Binary search over image quality/DPI (max ~6 passes) until size ≤ target. If unreachable, return the best result plus a tip (grayscale, lower DPI) | Same as above |
+| Compress PDF | Built | 🖥️ | Finds how large each picture is shown, scales it to 200, 150 or 100 dpi, and writes it as JPEG with the browser's own encoder. Then drops unused objects and packs the rest into object streams. Left alone: CMYK, 1-bit, JPEG 2000 and indexed pictures, and masks. MozJPEG or qpdf.wasm could save a little more, but add a download | pdf-lib (MIT) |
+| Compress PDF to target size | Built | 🖥️ | Binary search over 10 levels of dpi and quality, 4 passes at most. The lowest is 72 dpi, where a scan can still be read. If that is too large, the person gets the smallest result and a note. 1 KB counts as 1000 bytes, so the result passes on forms that count either way | pdf-lib (MIT) |
 | Organize pages | MVP | 🖥️ | Thumbnail grid (PDF.js) with drag-and-drop (dnd-kit, MIT) → pdf-lib rebuild | pdf-lib, PDF.js, dnd-kit (MIT) |
 | Rotate PDF | MVP | 🖥️ | `page.setRotation` | pdf-lib |
 | Remove / extract pages | MVP | 🖥️ | Copy selected pages | pdf-lib |

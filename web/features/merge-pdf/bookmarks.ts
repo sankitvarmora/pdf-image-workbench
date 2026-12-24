@@ -1,6 +1,6 @@
 import { PDFDict, PDFName, PDFNumber, PDFString, type PDFContext, type PDFRef } from 'pdf-lib';
 import type { PageCopier } from './page-copier';
-import { asNumber, childDict, isName } from './pdf-objects';
+import { asNumber, childDict, isName } from '@/lib/pdf/pdf-objects';
 
 interface Bookmark {
   /** Everything except the links to other bookmarks. */

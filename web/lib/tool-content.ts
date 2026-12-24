@@ -72,6 +72,58 @@ export const toolContent: Readonly<Record<string, ToolContent | undefined>> = {
       ],
     },
   },
+  'compress-pdf': {
+    seo: {
+      title: 'Compress PDF to 100 KB, 200 KB or any size, free',
+      description:
+        'Make a PDF smaller, or fit it under the size limit of a form. Free, with no sign-up. Your file is compressed in your browser and never uploaded.',
+    },
+    howTo: {
+      title: 'How to compress a PDF',
+      steps: [
+        {
+          title: 'Add your PDF',
+          text: 'Drop it on the page, or choose it from your computer or phone.',
+        },
+        {
+          title: 'Choose how to compress',
+          text: 'Recommended suits most files. For a form, pick “Fit under a size”.',
+        },
+        { title: 'Press the button', text: 'We make the pictures inside your PDF smaller.' },
+        { title: 'Download it', text: 'Save your new PDF. Your original doesn’t change.' },
+      ],
+    },
+    faq: {
+      title: 'Questions about compressing PDFs',
+      items: [
+        {
+          question: 'Is my file uploaded?',
+          answer:
+            'No. Your PDF is compressed inside your browser and never leaves your device. Close the tab and it’s cleared from the page.',
+        },
+        {
+          question: 'How do I get a PDF under 200 KB?',
+          answer:
+            'Choose “Fit under a size”, then 200 KB. We keep the best quality that fits. If a file can’t get that small, we give you the smallest one we can make and tell you.',
+        },
+        {
+          question: 'Will it look worse?',
+          answer:
+            'Typed text stays sharp. Photos and scans get softer, and more so for a very small size. Check that you can read a scan before you send it.',
+        },
+        {
+          question: 'Why did my PDF hardly get smaller?',
+          answer:
+            'We save space mostly on color and gray pictures. A PDF that is mostly text, or a black and white scan, is often small already. Pictures in print colors (CMYK) stay as they are.',
+        },
+        {
+          question: 'Does a digital signature still work?',
+          answer:
+            'No. Any change to a signed PDF makes its digital signature invalid. Compress the file first, then sign it.',
+        },
+      ],
+    },
+  },
   'word-to-pdf': {
     seo: {
       title: 'Word to PDF, free with no sign-up',

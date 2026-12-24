@@ -10,8 +10,8 @@ import {
   type PDFContext,
   type PDFObject,
 } from 'pdf-lib';
-import { asNumber, isName, textKey, type MaybeObject } from './pdf-objects';
-import { visibleBox, type SourcePage, type SourcePdf } from './source-pdf';
+import { asNumber, isName, textKey, type MaybeObject } from '@/lib/pdf/pdf-objects';
+import { visibleBox, type SourcePage, type SourcePdf } from '@/lib/pdf/source-pdf';
 import { placeOnA4, placeX, placeY, type Placement } from './page-size';
 
 // Parts of a file that mean nothing in another one. A page that isn't in the page tree was

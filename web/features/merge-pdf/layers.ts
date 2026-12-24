@@ -1,6 +1,6 @@
 import { PDFArray, PDFDict, PDFName, type PDFContext, type PDFObject } from 'pdf-lib';
 import type { PageCopier } from './page-copier';
-import { childDict, childItems, isName } from './pdf-objects';
+import { childDict, childItems, isName } from '@/lib/pdf/pdf-objects';
 
 const settings = ['Order', 'AS', 'RBGroups', 'Locked'] as const;
 

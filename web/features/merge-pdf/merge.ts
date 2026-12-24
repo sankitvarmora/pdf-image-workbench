@@ -7,8 +7,9 @@ import { LayerMerger } from './layers';
 import { PageCopier } from './page-copier';
 import { addNumberFont, addPageNumber } from './page-numbers';
 import { resizePage } from './page-size';
-import { PdfWriter } from './pdf-writer';
-import { openPdf } from './source-pdf';
+import { PdfWriter } from '@/lib/pdf/pdf-writer';
+import { isOutOfMemory, readBytes } from '@/lib/pdf/read-bytes';
+import { openPdf } from '@/lib/pdf/source-pdf';
 
 export interface MergeSettings {
   pageSize: 'original' | 'a4';
@@ -88,17 +89,6 @@ export async function mergeFiles(
   }
 }
 
-async function readBytes(file: File): Promise<ArrayBuffer> {
-  try {
-    return await file.arrayBuffer();
-  } catch (error) {
-    if (isOutOfMemory(error)) throw error;
-    throw new ToolError(
-      `${file.name} can't be opened. It may have been moved or changed. Add it again, then try again.`,
-    );
-  }
-}
-
 function cannotMerge(file: File, error: unknown): ToolError {
   // By its message, because pdf-lib's error classes don't work with instanceof.
   const isLocked = error instanceof Error && error.message.includes('is encrypted');
@@ -107,9 +97,4 @@ function cannotMerge(file: File, error: unknown): ToolError {
       ? `${file.name} has a password. Unlock it first, or remove it, then try again.`
       : `${file.name} is damaged and can't be merged. Remove it, then try again.`,
   );
-}
-
-/** Browsers throw a RangeError when there is no room for a file. */
-function isOutOfMemory(error: unknown): boolean {
-  return error instanceof RangeError && /alloc|array (buffer )?length|memory/i.test(error.message);
 }

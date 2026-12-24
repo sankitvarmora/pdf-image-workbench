@@ -1,6 +1,6 @@
 import { PDFArray, PDFDict, PDFName, PDFNumber, type PDFContext } from 'pdf-lib';
-import { asArray, asNumber, childItems } from './pdf-objects';
-import type { Box } from './source-pdf';
+import { asArray, asNumber, childItems } from '@/lib/pdf/pdf-objects';
+import type { Box } from '@/lib/pdf/source-pdf';
 
 /** Moves and scales a page's content: new = old × scale + shift. */
 export interface Placement {

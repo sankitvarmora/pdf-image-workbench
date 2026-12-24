@@ -23,7 +23,11 @@ export class PdfWriter {
   private length = 0;
   private readonly offsets = new Map<PDFRef, number>();
 
-  constructor(private readonly context: PDFContext) {
+  /** `keepStreams` leaves the document as it was, to find out how large a file would be. */
+  constructor(
+    private readonly context: PDFContext,
+    private readonly keepStreams = false,
+  ) {
     // The second line tells other programs that the file isn't text.
     this.addText('%PDF-1.7\n%\u00e2\u00e3\u00cf\u00d3\n\n');
   }
@@ -36,7 +40,7 @@ export class PdfWriter {
     for (const [ref, object] of this.context.enumerateIndirectObjects()) {
       if (!(object instanceof PDFStream)) continue;
       this.addStream(ref, object);
-      this.context.delete(ref);
+      if (!this.keepStreams) this.context.delete(ref);
     }
     // The contents can belong to the input file, so copy them before it goes.
     this.endChunk();
@@ -46,7 +50,13 @@ export class PdfWriter {
   finish(): Blob {
     this.flushStreams();
     const { context } = this;
-    const objects = context.enumerateIndirectObjects();
+    const objects: [PDFRef, PDFObject][] = [];
+    for (const [ref, object] of context.enumerateIndirectObjects()) {
+      if (object instanceof PDFStream) continue;
+      // Only objects of the first generation may go into an object stream.
+      if (ref.generationNumber === 0) objects.push([ref, object]);
+      else this.addObject(ref, object);
+    }
     const places = new Map<PDFRef, { container: PDFRef; index: number }>();
     for (let start = 0; start < objects.length; start += objectsPerStream) {
       const group = objects.slice(start, start + objectsPerStream);
@@ -83,6 +93,13 @@ export class PdfWriter {
     this.addText('\nstream\n');
     this.add(stream.getContents() as Uint8Array<ArrayBuffer>);
     this.addText('\nendstream\nendobj\n\n');
+  }
+
+  private addObject(ref: PDFRef, object: PDFObject) {
+    this.offsets.set(ref, this.length);
+    this.addText(`${ref.objectNumber} ${ref.generationNumber} obj\n`);
+    this.add(toBytes(object));
+    this.addText('\nendobj\n\n');
   }
 
   private addText(text: string) {

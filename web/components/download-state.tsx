@@ -9,6 +9,8 @@ export interface DownloadResult {
   headline: string;
   before: string;
   after: string;
+  /** What the person should know about it, such as a size that couldn't be reached. */
+  note?: string;
 }
 
 export interface DownloadStateProps {
@@ -89,6 +91,7 @@ export function DownloadState({
           </dl>
         </div>
       )}
+      {result?.note && <p className="mt-4 text-body">{result.note}</p>}
     </StatusCard>
   );
 }

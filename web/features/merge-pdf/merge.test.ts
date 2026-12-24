@@ -9,7 +9,7 @@ import {
 } from 'pdf-lib';
 import { describe, expect, it } from 'vitest';
 import { mergeFiles, type MergeSettings } from './merge';
-import { asNumber, childDict, childItems, textKey } from './pdf-objects';
+import { asNumber, childDict, childItems, textKey } from '@/lib/pdf/pdf-objects';
 
 const settings: MergeSettings = {
   pageSize: 'original',

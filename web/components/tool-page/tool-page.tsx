@@ -66,6 +66,8 @@ export interface ToolPageProps<Options> {
   defaultOptions: Options;
   /** The settings in a few words, for the closed options bar on phones. */
   describeOptions?: (options: Options) => string;
+  /** Says what is wrong with the settings, such as an empty field. The button is off until then. */
+  checkOptions?: (options: Options) => string | undefined;
 
   process: ProcessFiles<Options>;
   /** The same verb twice, such as "Merge" and "Merging". */
@@ -76,7 +78,11 @@ export interface ToolPageProps<Options> {
   /** What the tool makes, such as "PDF" or "image". */
   resultNoun: string;
   /** The result band, such as "75% smaller". Leave out when there is nothing to compare. */
-  describeResult?: (input: readonly File[], output: File) => DownloadResult | undefined;
+  describeResult?: (
+    input: readonly File[],
+    output: File,
+    options: Options,
+  ) => DownloadResult | undefined;
 
   /**
    * Required for a tool that sends files anywhere: what is sent, where, and when it is
@@ -108,6 +114,7 @@ export function ToolPage<Options>({
   Options,
   defaultOptions,
   describeOptions,
+  checkOptions,
   process,
   verb,
   steps = [],
@@ -267,7 +274,12 @@ export function ToolPage<Options>({
         },
       });
       if (signal.aborted) return;
-      setJob({ status: 'done', output, result: describeResult?.(input, output), saved: false });
+      setJob({
+        status: 'done',
+        output,
+        result: describeResult?.(input, output, options),
+        saved: false,
+      });
       void keepOutput(output);
     } catch (error) {
       if (signal.aborted) return;
@@ -360,7 +372,7 @@ export function ToolPage<Options>({
       );
     }
 
-    const blocker = whyBlocked(files, minFiles);
+    const blocker = whyBlocked(files, minFiles) ?? checkOptions?.(options);
     return (
       <FilesView
         files={files}
