@@ -1,0 +1,41 @@
+# Node.js
+node_modules/
+.pnpm-store/
+.npm/
+.next/
+out/
+dist/
+build/
+.turbo/
+.vercel/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Go
+bin/
+vendor/
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+*.prof
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Logs, editors and OS files
+*.log
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
