@@ -1,0 +1,79 @@
+# The job service on your computer: `docker compose up --build`, then http://localhost:8080.
+# The keys here are only for local use.
+
+x-service: &service
+  build: .
+  image: papertuck-api
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ['no-new-privileges:true']
+  volumes: ['/tmp']
+  restart: unless-stopped
+  depends_on:
+    redis: { condition: service_healthy }
+    storage: { condition: service_healthy }
+  environment: &environment
+    REDIS_URL: redis://redis:6379/0
+    S3_ENDPOINT: http://storage:8333
+    S3_PUBLIC_ENDPOINT: http://localhost:8333
+    S3_ACCESS_KEY: local-key
+    S3_SECRET_KEY: local-secret
+    S3_CREATE_BUCKET: 'true'
+    FILE_TTL: ${FILE_TTL:-1h}
+
+services:
+  api:
+    <<: *service
+    ports: ['127.0.0.1:8080:8080']
+    environment:
+      <<: *environment
+      ALLOWED_ORIGINS: http://localhost:3000
+      RATE_LIMIT_JOBS: ${RATE_LIMIT_JOBS:-60}
+    mem_limit: 512m
+
+  worker:
+    <<: *service
+    command: ['/worker']
+    environment:
+      <<: *environment
+      WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-2}
+      JOB_TIMEOUT: ${JOB_TIMEOUT:-2m}
+      # Set to clamav:3310 when you use the `scan` profile.
+      CLAMD_ADDR: ${CLAMD_ADDR:-}
+    # Merging needs about as much memory as the files are large: 2 GB for the largest job.
+    mem_limit: 5g
+    stop_grace_period: 40s
+
+  # Valkey is Redis under an open licence (BSD). It keeps jobs in memory only.
+  redis:
+    image: valkey/valkey:8-alpine
+    command: [valkey-server, --save, '', --appendonly, 'no', --maxmemory-policy, noeviction]
+    healthcheck:
+      test: [CMD, valkey-cli, ping]
+      interval: 2s
+      retries: 30
+
+  # SeaweedFS is S3-compatible storage under Apache-2.0. MinIO's server is AGPL.
+  storage:
+    image: chrislusf/seaweedfs:latest
+    command: [server, -s3, -dir=/data, -ip=storage, -ip.bind=0.0.0.0, -master.volumeSizeLimitMB=1024]
+    environment:
+      AWS_ACCESS_KEY_ID: local-key
+      AWS_SECRET_ACCESS_KEY: local-secret
+    ports: ['127.0.0.1:8333:8333']
+    volumes: ['/data']
+    healthcheck:
+      test: [CMD-SHELL, 'wget -q -O /dev/null http://127.0.0.1:8333/healthz']
+      interval: 2s
+      retries: 60
+
+  # Virus scan: `CLAMD_ADDR=clamav:3310 docker compose --profile scan up --build`.
+  # It needs about 2 GB of memory, and a few minutes to get its data the first time.
+  clamav:
+    image: clamav/clamav:stable
+    profiles: [scan]
+    environment:
+      # Larger than one file may be. The default of 100 MB refuses files of exactly that size.
+      CLAMD_CONF_StreamMaxLength: 110M
+      CLAMD_CONF_MaxFileSize: 110M
+      CLAMD_CONF_MaxScanSize: 400M

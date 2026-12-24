@@ -1,0 +1,142 @@
+// Package jobs holds the state of processing jobs and their queue, both in Redis.
+package jobs
+
+import (
+	"crypto/rand"
+	"crypto/sha256"
+	"crypto/subtle"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// Status is where a job is in its life.
+type Status string
+
+// A job goes from queued to running, then to done or failed. It goes back to queued when
+// its worker stops.
+const (
+	Queued  Status = "queued"
+	Running Status = "running"
+	Done    Status = "done"
+	Failed  Status = "failed"
+)
+
+// Root is the start of every storage key.
+const Root = "jobs/"
+
+// Job is one request to process files. It never holds file names or an address.
+type Job struct {
+	ID        string
+	Tool      string
+	Options   json.RawMessage
+	Files     int
+	Status    Status
+	Progress  int
+	Failure   Failure
+	CreatedAt time.Time
+	ExpiresAt time.Time
+	// Attempt counts the times a worker has started the job. Only the latest may change it.
+	Attempt int
+
+	tokenHash string
+}
+
+// New makes a job and the secret token that its owner must send to read it.
+func New(tool string, now time.Time, ttl time.Duration) (job Job, token string) {
+	id, secret := make([]byte, 16), make([]byte, 32)
+	// These never fail. See the docs of crypto/rand.
+	_, _ = rand.Read(id)
+	_, _ = rand.Read(secret)
+	token = base64.RawURLEncoding.EncodeToString(secret)
+	now = now.Truncate(time.Second)
+	return Job{
+		ID:        hex.EncodeToString(id),
+		Tool:      tool,
+		Status:    Queued,
+		CreatedAt: now,
+		ExpiresAt: now.Add(ttl),
+		tokenHash: hashToken(token),
+	}, token
+}
+
+// Owns reports whether the token is the one made with this job.
+func (j Job) Owns(token string) bool {
+	return subtle.ConstantTimeCompare([]byte(hashToken(token)), []byte(j.tokenHash)) == 1
+}
+
+func hashToken(token string) string {
+	sum := sha256.Sum256([]byte(token))
+	return hex.EncodeToString(sum[:])
+}
+
+// Prefix starts the storage key of all the job's files. It holds the time the job was
+// made, so old files can be found even when Redis has lost the job.
+func (j Job) Prefix() string {
+	return fmt.Sprintf("%s%d-%s/", Root, j.CreatedAt.Unix(), j.ID)
+}
+
+// InputPrefix starts the key of every uploaded file.
+func (j Job) InputPrefix() string { return j.Prefix() + "in/" }
+
+// InputKey is the key of one uploaded file, counted from 0.
+func (j Job) InputKey(index int) string { return j.InputPrefix() + strconv.Itoa(index) }
+
+// OutputKey is the key of the result.
+func (j Job) OutputKey() string { return j.Prefix() + "out/0" }
+
+// KeyTime reads the time a job was made from the key of one of its files.
+func KeyTime(key string) (time.Time, bool) {
+	name, found := strings.CutPrefix(key, Root)
+	seconds, _, dash := strings.Cut(name, "-")
+	unix, err := strconv.ParseInt(seconds, 10, 64)
+	if !found || !dash || err != nil {
+		return time.Time{}, false
+	}
+	return time.Unix(unix, 0), true
+}
+
+// Failure says why a job failed. It is an error, so tools can return it.
+type Failure struct {
+	Code string `json:"code"`
+	// File is the number of the file that caused it, counted from 1. 0 when none did.
+	File int `json:"file,omitempty"`
+}
+
+func (f Failure) Error() string { return f.Code }
+
+// The codes that a Failure can have.
+const (
+	CodeDamaged  = "file_damaged"
+	CodeLocked   = "file_has_password"
+	CodePages    = "too_many_pages"
+	CodeVirus    = "virus_found"
+	CodeTimeout  = "took_too_long"
+	CodeInternal = "processing_failed"
+)
+
+// Message explains the failure to the person who sent the files.
+func (f Failure) Message() string {
+	file := "A file"
+	if f.File > 0 {
+		file = fmt.Sprintf("File %d", f.File)
+	}
+	switch f.Code {
+	case CodeDamaged:
+		return file + " is damaged and can't be read. Remove it, then try again."
+	case CodeLocked:
+		return file + " has a password. Unlock it first, then try again."
+	case CodePages:
+		return file + " has too many pages. Split it first, then try again."
+	case CodeVirus:
+		return file + " looks unsafe, so it wasn't opened. Your files have been deleted."
+	case CodeTimeout:
+		return "This took too long, so it was stopped. Try again with smaller files."
+	default:
+		return "Something went wrong on our side. Try again in a few minutes."
+	}
+}

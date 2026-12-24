@@ -1,0 +1,6 @@
+.env*
+*.md
+*_test.go
+Dockerfile
+docker-compose.yml
+api

@@ -4,7 +4,7 @@
 
 A privacy-first website of PDF and image tools, built for India first. Most tools run in the user's browser, so files never leave the device. The Go API is only for work a browser can't do well. "Papertuck" is a working name.
 
-**Status:** shared layout, reusable components, the `ToolPage` template and the home page are built. The first real tool, Merge PDF, is live at `/merge-pdf`.
+**Status:** shared layout, reusable components, the `ToolPage` template and the home page are built. The first real tool, Merge PDF, is live at `/merge-pdf`. The API has a job service with one tool (`merge-pdf`), which the website doesn't use yet.
 
 Read before building:
 
@@ -23,15 +23,22 @@ Read before building:
 ## Stack
 
 - **`/web`**: Next.js (App Router, Turbopack), React, TypeScript strict, Tailwind CSS 4, shadcn/ui, Lucide icons, ESLint, Prettier, Vitest. Needs Node 22.12 or later. Use npm.
-- **`/api`**: Go, standard library only so far.
+- **`/api`**: Go standard library, go-redis, minio-go (S3 client), pdfcpu. Runs with Valkey and S3-compatible storage.
 
 ## Folder rules
 
 ```
 api/                  Go service
-  main.go             Entry point: config, server start and shutdown
-  internal/httpx/     Router, middleware, shared handlers
-  internal/<area>/    One package per area (jobs, storage...)
+  main.go             The API: config, server start and shutdown
+  cmd/worker/         The worker: takes jobs from the queue
+  internal/config/    Settings from the environment, and limits.json
+  internal/httpx/     Router, middleware, handlers, error answers
+  internal/jobs/      Job type, and its state, queue and rate limits in Redis
+  internal/worker/    Runs jobs, the tool's own process, the hourly deletion
+  internal/tools/     One file per server tool, listed in `All`
+  internal/storage/   S3-compatible storage and signed URLs
+  internal/scan/      Virus scan hook, and ClamAV
+  docker-compose.yml  API, worker, Valkey, storage and ClamAV for local use
 docs/                 PRD, architecture, design system, design images
 web/
   app/                Routes, layouts and global CSS only
@@ -158,6 +165,13 @@ export function MergePdf() {
 - Format with `gofmt`. Keep handlers small and in `internal/`.
 - Return errors up to `main`. Log with `log/slog`, and never log file names or contents.
 - Prefer table-driven tests next to the code.
+- To add a server tool: write a `Tool` in `internal/tools/` with the slug from `web/lib/tools.ts`, and add it to `All`. `Run` returns a `jobs.Failure` for a problem the person can fix. The worker does the rest: download, scan, time limit, upload, deletion.
+- A tool runs in a process of its own, which the worker starts from its own program. Don't run tools in the worker's process, and don't give them our environment.
+- Storage keys must start with `job.Prefix()`. The sweep reads the time in it to delete files, so a file with another key stays for ever.
+- Only the latest attempt of a job may change it. Change jobs through `jobs.Store`, never with other Redis commands.
+- After a change in `web/src/config/limits.ts`, run `npm run export-limits` in `web/`. A test fails if you forget.
+- New settings go in `internal/config/config.go` and `api/.env.example`.
+- Tests use `jobstest` (Redis and a clock that stands still) and `storagetest` (files in memory). They need nothing installed.
 
 ### Dependencies
 
@@ -172,6 +186,7 @@ In `/web`:
 | `npm install` | Install dependencies |
 | `npm run dev` | Dev server on http://localhost:3000. Component gallery at `/dev/components`, dummy tool at `/dev/tool-page` |
 | `npm run copy-pdfjs` | Copy PDF.js files to `public/pdfjs/`. `dev` and `build` run it for you |
+| `npm run export-limits` | Copy `src/config/limits.ts` to the API |
 | `npm run lint` | ESLint, warnings fail |
 | `npm run typecheck` | TypeScript only |
 | `npm test` | Vitest |
@@ -185,13 +200,16 @@ In `/api`:
 
 | Command | Does |
 |---|---|
-| `go run .` | API on port 8080 (set `PORT` to change it). Check: `curl localhost:8080/healthz` |
+| `docker compose up --build` | The whole job service on http://localhost:8080. Check: `curl localhost:8080/readyz` |
+| `docker compose down -v` | Stop it, and delete its files |
+| `go run .` | Only the API. Needs Redis and S3, see `.env.example` |
+| `go run ./cmd/worker` | Only the worker. Needs the same |
 | `go vet ./...` | Lint |
-| `go test ./...` | Tests |
-| `go build` | Build the `api` binary |
+| `go test ./...` | Tests. Set `TEST_S3_ENDPOINT` to also test a real storage |
+| `go build ./...` | Check that both programs build |
 
 Before every commit:
 
 ```bash
-(cd web && npm run lint && npm run build) && (cd api && go vet ./... && go build)
+(cd web && npm run lint && npm run build) && (cd api && go vet ./... && go build ./... && go test ./...)
 ```

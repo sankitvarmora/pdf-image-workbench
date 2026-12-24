@@ -29,7 +29,7 @@ The site is free for everyone, with no accounts, plans or payments, so nothing h
               ┌──────────────────────────────┐    ┌───────────────────────────────────────────────┐
               │ Vercel (Next.js, SSG/ISR)    │    │ DigitalOcean BLR1 (Bangalore)                  │
               │ Cloudflare DNS/WAF           │    │  Load balancer → Go API (stateless, ×2)        │
-              │ Cloudflare R2 + CDN:         │    │  Go workers (River queue on Postgres)          │
+              │ Cloudflare R2 + CDN:         │    │  Go workers (queue in Redis/Valkey)            │
               │  WASM engines, ML models,    │    │  Gotenberg (LibreOffice + Chromium), internal  │
               │  OCR language data           │    │  OCR/structure worker (Python, V1/V2)          │
               └──────────────────────────────┘    │  Managed PostgreSQL (+ pgvector)               │
@@ -49,8 +49,8 @@ The site is free for everyone, with no accounts, plans or payments, so nothing h
 | D3 | Engines and models are served from **R2 + CDN**, not Vercel | Large, immutable files. Avoids Vercel bandwidth overage. Cached forever by the service worker. |
 | D4 | One **tool registry** (TypeScript, exported as JSON for Go) | Single source of truth for slugs, categories, processing mode and release. |
 | D5 | Go monolith (API + workers from one codebase, two binaries) | Simple to run and deploy. Split later only if needed. |
-| D6 | **River** (Postgres-backed queue) instead of Redis | One less service to run. Jobs are transactional with app data. |
-| D7 | Server files go **directly browser → object storage** (presigned URLs) | The API never proxies large bodies. Size limits are enforced by the presigned policy. |
+| D6 | Queue and job state in **Redis** (Valkey), not Postgres | Jobs live for an hour at most, and Redis deletes them by itself. The same Redis holds the rate limits. Server tools then need no database. |
+| D7 | Uploads go **through the API**, downloads come straight from object storage by signed URL | One request makes a job, and a file is checked before it is stored. The cost is that the API carries the uploads. |
 | D8 | Host the backend in **India (Bangalore)** | Latency for Indian users; data-residency story for privacy-conscious offices. |
 | D9 | AI tools send **extracted text, not files** | Text is extracted in the browser (PDF.js / tesseract.js). Smaller uploads, less exposure. |
 | D10 | **No AGPL** code anywhere. **No GPL/non-commercial** code shipped to the browser | Licence policy, §3. |
@@ -66,7 +66,7 @@ The same limits apply to every visitor and every tool (PRD §7).
 | Max pages | 500 per PDF |
 
 - The numbers live only in `web/src/config/limits.ts`. Every tool reads them from there.
-- The browser checks them before any work starts. The API must check the same numbers again for server tools, because a request can skip the browser. Export them from the same file when the first server tool is built.
+- The browser checks them before any work starts. The API checks the same numbers again, because a request can skip the browser. `npm run export-limits` in `web/` copies them to the API, and a test fails if the two differ.
 - There are no per-person quotas or usage counters. Server tools also have a rate limit per IP address, only to stop abuse (§9).
 
 ---
@@ -215,10 +215,11 @@ All AI tools are ☁️ and opt-in. **Text is extracted in the browser** (PDF.js
 | Client state / data | Zustand, TanStack Query, Zod | MIT |
 | Monorepo | pnpm workspaces + Turborepo | MIT |
 | Testing | Vitest, Playwright | MIT / Apache-2.0 |
-| Go HTTP | chi, httprate | MIT |
+| Go HTTP | Standard library | BSD-3 |
 | Go DB | pgx, sqlc (codegen), goose (migrations) | MIT |
-| Job queue | River (Postgres) | MPL-2.0 (using it unmodified is fine) |
-| Object storage client | aws-sdk-go-v2 (S3 API → DO Spaces) | Apache-2.0 |
+| Job queue, rate limits | go-redis, with Valkey as the server. Redis itself is no longer under a permissive licence. Tests use miniredis (MIT) | BSD-2 / BSD-3 |
+| Object storage client | minio-go (S3 API → DO Spaces). Only the client: MinIO's server is AGPL | Apache-2.0 |
+| Object storage on a developer's computer | SeaweedFS | Apache-2.0 |
 | Web analytics | **Umami**, self-hosted, cookieless (avoid Plausible CE: AGPL) | MIT |
 | Errors | Sentry SaaS (SDKs MIT) or GlitchTip self-hosted (MIT) | — |
 | Metrics / logs | Grafana Cloud free tier or DO Monitoring (avoid self-hosting AGPL Grafana) | — |
@@ -362,7 +363,7 @@ pdf-image-workbench/
 │   ├── api/                              # Go module
 │   │   ├── cmd/
 │   │   │   ├── api/main.go               # HTTP API
-│   │   │   └── worker/main.go            # River workers + periodic janitor
+│   │   │   └── worker/main.go            # job workers + file sweep
 │   │   ├── internal/
 │   │   │   ├── httpx/                    # router, middleware (rate limit, CORS, request IDs)
 │   │   │   ├── limits/                   # the site limits (§1.2), checked again on the server
@@ -409,12 +410,15 @@ Base: `https://api.<domain>/v1`. JSON over HTTPS. There is no login, and no cook
 
 | Method | Path | Purpose | Release |
 |---|---|---|---|
-| POST | `/jobs` | Create job `{tool, options, files:[{size, mime}]}` → limits check → `{jobId, token, uploads:[{url, fields}]}` (presigned POST with a content-length-range limit) | V1 |
-| POST | `/jobs/{id}/start` | Confirm uploads finished → enqueue | V1 |
-| GET | `/jobs/{id}` | Status, progress %, queue position, error code | V1 |
+| POST | `/jobs` | A form with `tool`, `options` (JSON) and `files`, in this order → limits, type and rate checks → stores the files, queues the job → `202 {id, token, tool, status, progress, expiresAt}` | Built |
+| GET | `/jobs/{id}` | Status (`queued`, `running`, `done`, `failed`), progress %, `error {code, file, message}` | Built |
+| GET | `/jobs/{id}/download` | `{url, fileName, expiresAt}`: a signed URL, valid 15 min or until the file is deleted. 409 until the job is done | Built |
 | GET | `/jobs/{id}/events` | Server-sent events for progress | V1 |
-| GET | `/jobs/{id}/result` | Presigned download URL(s), valid 15 min | V1 |
 | DELETE | `/jobs/{id}` | "Delete my files now" (inputs + outputs) | V1 |
+
+- The paths have no `/v1` yet. `api/README.md` has examples and the error codes.
+- A wrong token, an unknown job and an expired job all answer 404, so nobody can find out which jobs exist.
+- Only `merge-pdf` runs on the server so far, as the fallback in §2.3. The website doesn't use the API yet.
 
 ### 6.3 AI
 
@@ -434,37 +438,9 @@ Base: `https://api.<domain>/v1`. JSON over HTTPS. There is no login, and no cook
 
 Timestamps are `timestamptz`. IDs are UUIDv7 (time-ordered). **No file names, file contents or visitor identities are stored.**
 
+Server jobs aren't here. They live in Redis until they expire (§8.2).
+
 ```sql
--- Jobs ----------------------------------------------------------------------
-CREATE TABLE jobs (
-  id             uuid PRIMARY KEY,
-  token_hash     bytea NOT NULL UNIQUE,              -- hash of the token given to the browser
-  tool_slug      text NOT NULL,
-  status         text NOT NULL,                      -- awaiting_upload | queued | running | done | failed | deleted
-  options        jsonb NOT NULL DEFAULT '{}',        -- never contains file names
-  input_count    int  NOT NULL,
-  input_bytes    bigint NOT NULL,
-  output_bytes   bigint,
-  error_code     text,
-  created_at     timestamptz NOT NULL DEFAULT now(),
-  started_at     timestamptz,
-  finished_at    timestamptz,
-  files_expire_at timestamptz NOT NULL,              -- created_at + 1h (15 min for signature tools)
-  files_deleted_at timestamptz
-);
-CREATE INDEX jobs_expiry_idx ON jobs (files_expire_at) WHERE files_deleted_at IS NULL;
-
-CREATE TABLE job_objects (
-  id           uuid PRIMARY KEY,
-  job_id       uuid NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
-  role         text NOT NULL,                        -- input | output
-  storage_key  text NOT NULL UNIQUE,                 -- random; no file names
-  bytes        bigint,
-  expires_at   timestamptz NOT NULL,
-  deleted_at   timestamptz
-);
-CREATE INDEX job_objects_expiry_idx ON job_objects (expires_at) WHERE deleted_at IS NULL;
-
 -- Exam presets (source of truth; exported to static JSON at build) -----------
 CREATE TABLE exam_presets (
   id           text PRIMARY KEY,                     -- ssc-chsl-photo
@@ -514,10 +490,9 @@ CREATE TABLE audit_log (
   id uuid PRIMARY KEY, action text NOT NULL,                     -- admin actions, such as preset_update
   meta jsonb, created_at timestamptz NOT NULL DEFAULT now()
 );
--- River creates its own river_* tables via its migration.
 ```
 
-**Retention:** `jobs`/`job_objects` rows are kept 30 days (abuse and analytics), then aggregated into daily counts and deleted. Audit logs are kept 1 year.
+**Retention:** audit logs are kept 1 year.
 
 ---
 
@@ -537,28 +512,31 @@ The next tool gets the finished file from memory, so nothing is uploaded or adde
 |---|---|---|
 | `jobs-blr1` | Job inputs and outputs | **≤ 1 hour** (signature-related: 15 min) |
 
-**Key scheme:** `jobs/{yyyy}/{mm}/{dd}/{hh}/{jobId}/{in|out}/{n}` with random IDs and no file names. The hour prefix makes sweeps cheap.
+**Key scheme:** `jobs/{created, Unix seconds}-{jobId}/{in|out}/{n}` with random IDs and no file names. The time in the key lets the sweep find old files without asking Redis.
+
+**Job state:** one Redis hash per job, which Redis deletes 1 hour after the job was made. It holds the tool, options, status and a hash of the token.
 
 **Lifecycle of one job:**
 
 ```
-1. POST /jobs → limits check → presigned POST (content-length-range = max file size, expires 10 min)
-2. Browser uploads directly to Spaces (TLS)
-3. POST /jobs/{id}/start → River job enqueued
-4. Worker: download to tmpfs (/dev/shm, RAM-backed) → process in a sandboxed container
-           → upload output → DELETE inputs immediately → wipe tmpfs (defer)
-5. GET /jobs/{id}/result → presigned GET (15 min)
-6. Deletion (whichever comes first):
-   a. User clicks "Delete now"            → DELETE /jobs/{id}
-   b. Janitor (River periodic, every 5 min): delete objects with expires_at < now()
-   c. Hour-prefix sweep (every 15 min): delete any object under prefixes older than 2 h
-      (catches orphans with no DB row, e.g. an abandoned upload)
-   d. Bucket lifecycle rule: expire everything under jobs/ after 1 day
-      (backstop only; lifecycle rules run in whole days)
-7. Alert (Sentry + uptime check) if any object older than 2 h is found
+1. POST /jobs → rate limit → checks each file (size, count, type) → stores it → job queued
+2. A worker takes the job, and reports every second. If it is silent for 30 s, another worker
+   takes over. A job starts 3 times at most.
+3. Worker: download to local disk → virus scan → run the tool in its own process, without our
+   keys, stopped after 2 min → upload output → DELETE inputs → delete local files
+4. GET /jobs/{id}/download → signed URL (15 min, or less if the file goes sooner)
+5. Deletion (whichever comes first):
+   a. Refused or stopped upload           → deleted at once
+   b. Sweep in every worker, each minute: delete anything whose key is 1 h old or more.
+      So a file is gone 1 h after the upload started, plus up to a minute.
+   c. Bucket lifecycle rule: expire everything under jobs/ after 1 day. Set it on the bucket.
+      (backstop only, for when no worker runs; lifecycle rules run in whole days)
+6. Alert (Sentry + uptime check) if any object older than 2 h is found (not built)
 ```
 
-**Processing sandbox:** converters (Gotenberg, Calibre, Python workers) run with no outbound network, a read-only root FS, a non-root user, CPU/memory limits, a 120 s timeout per job, and a seccomp default profile. Inputs are type-sniffed (magic bytes) and size/page-count checked before processing, to defend against decompression and PDF bombs.
+A tool error, a crash or a timeout ends the job, because it would only happen again. A problem with the storage or the scanner is tried again after a pause.
+
+**Processing sandbox (for converters, not built):** converters (Gotenberg, Calibre, Python workers) run with no outbound network, a read-only root FS, a non-root user, CPU/memory limits, a 120 s timeout per job, and a seccomp default profile. Inputs are type-sniffed (magic bytes) and size/page-count checked before processing, to defend against decompression and PDF bombs.
 
 **Logs:** never log storage keys together with IP addresses, and never log file names or content.
 
@@ -570,12 +548,12 @@ Only extracted text is sent. `ai_sessions`/`ai_chunks` expire after 1 h and the 
 
 ## 9. Security essentials
 
-- Cloudflare WAF and rate limits in front of the API; app-level `httprate` per IP address. This only stops abuse and is the same for everyone.
+- Cloudflare WAF and rate limits in front of the API; the API also limits requests per IP address (IPv6 by /64). This only stops abuse and is the same for everyone. The address is kept in Redis until the window ends, 10 minutes at most, and never with a job. Set `TRUSTED_PROXIES` in production, or all visitors behind the load balancer share one limit.
 - Job and AI session tokens: random 256-bit values, stored hashed, useless once the job or session expires (1 h).
-- Secrets in the DO/GitHub secret stores; least-privilege Spaces keys (the API can only create presigned URLs; workers get object read/write/delete on `jobs/` only).
+- Secrets in the DO/GitHub secret stores; least-privilege Spaces keys (object read/write/delete on `jobs/` only).
 - Dependency and licence scanning in CI; container image scanning (Trivy, Apache-2.0).
 - HTML/URL → PDF: SSRF guard (§2.5).
-- Optional ClamAV scan for server uploads (GPL-2.0, runs as a separate daemon; server-side only).
+- ClamAV scan for server uploads (GPL-2.0, runs as a separate daemon; server-side only). It is on when `CLAMD_ADDR` is set. A file that can't be scanned isn't processed.
 
 ---
 

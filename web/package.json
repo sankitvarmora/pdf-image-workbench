@@ -6,6 +6,7 @@
     "dev": "npm run copy-pdfjs && next dev",
     "build": "npm run copy-pdfjs && next build",
     "copy-pdfjs": "node scripts/copy-pdfjs.mjs",
+    "export-limits": "node --experimental-strip-types scripts/export-limits.mjs",
     "start": "next start",
     "lint": "eslint --max-warnings 0",
     "format": "prettier --write .",

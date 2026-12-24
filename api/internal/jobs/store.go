@@ -1,0 +1,222 @@
+package jobs
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strconv"
+	"time"
+
+	"github.com/redis/go-redis/v9"
+)
+
+const (
+	queueKey   = "papertuck:queue"
+	runningKey = "papertuck:running"
+	jobPrefix  = "papertuck:job:"
+	ratePrefix = "papertuck:rate:"
+
+	// maxAttempts is how often a job may start before it counts as failed.
+	maxAttempts = 3
+)
+
+// ErrNotFound means the job never existed or has expired.
+var ErrNotFound = errors.New("job not found")
+
+// ErrLost means another worker has the job now, or it has expired.
+var ErrLost = errors.New("job lost")
+
+// Store keeps jobs in Redis. Redis deletes a job by itself when it expires.
+//
+// Waiting jobs are in a list. Running ones are in a sorted set, scored by the time their
+// worker must report by. After that time `Recover` gives the job to another worker.
+type Store struct {
+	redis redis.UniversalClient
+	now   func() time.Time
+}
+
+// NewStore uses `now` as its clock.
+func NewStore(client redis.UniversalClient, now func() time.Time) *Store {
+	return &Store{redis: client, now: now}
+}
+
+// Ping checks the connection.
+func (s *Store) Ping(ctx context.Context) error { return s.redis.Ping(ctx).Err() }
+
+// Create saves a job and puts it at the end of the queue.
+func (s *Store) Create(ctx context.Context, job Job) error {
+	options := string(job.Options)
+	if options == "" {
+		options = "{}"
+	}
+	key := jobPrefix + job.ID
+	_, err := s.redis.TxPipelined(ctx, func(pipe redis.Pipeliner) error {
+		pipe.HSet(ctx, key,
+			"tool", job.Tool,
+			"options", options,
+			"files", job.Files,
+			"status", string(Queued),
+			"token", job.tokenHash,
+			"created", job.CreatedAt.Unix(),
+			"expires", job.ExpiresAt.Unix(),
+		)
+		pipe.ExpireAt(ctx, key, job.ExpiresAt)
+		pipe.RPush(ctx, queueKey, job.ID)
+		return nil
+	})
+	return err
+}
+
+// Get reads a job.
+func (s *Store) Get(ctx context.Context, id string) (Job, error) {
+	fields, err := s.redis.HGetAll(ctx, jobPrefix+id).Result()
+	if err != nil {
+		return Job{}, err
+	}
+	if len(fields) == 0 {
+		return Job{}, ErrNotFound
+	}
+	job := Job{
+		ID:        id,
+		Tool:      fields["tool"],
+		Options:   json.RawMessage(fields["options"]),
+		Status:    Status(fields["status"]),
+		Failure:   Failure{Code: fields["error"]},
+		tokenHash: fields["token"],
+	}
+	job.Files, _ = strconv.Atoi(fields["files"])
+	job.Progress, _ = strconv.Atoi(fields["progress"])
+	job.Attempt, _ = strconv.Atoi(fields["attempt"])
+	job.Failure.File, _ = strconv.Atoi(fields["errorFile"])
+	created, errCreated := strconv.ParseInt(fields["created"], 10, 64)
+	expires, errExpires := strconv.ParseInt(fields["expires"], 10, 64)
+	if err := errors.Join(errCreated, errExpires); err != nil {
+		return Job{}, fmt.Errorf("read job: %w", err)
+	}
+	job.CreatedAt, job.ExpiresAt = time.Unix(created, 0), time.Unix(expires, 0)
+	return job, nil
+}
+
+// QueueLength counts the jobs that wait.
+func (s *Store) QueueLength(ctx context.Context) (int64, error) {
+	return s.redis.LLen(ctx, queueKey).Result()
+}
+
+// Takes the next job that hasn't expired.
+var claimScript = redis.NewScript(`
+while true do
+  local id = redis.call('LPOP', KEYS[1])
+  if not id then return false end
+  local key = ARGV[1] .. id
+  if redis.call('EXISTS', key) == 1 then
+    redis.call('HINCRBY', key, 'attempt', 1)
+    redis.call('HSET', key, 'status', 'running', 'progress', 0)
+    redis.call('ZADD', KEYS[2], ARGV[2], id)
+    return id
+  end
+end`)
+
+// Claim takes the next job from the queue. The worker must call Heartbeat within the lease.
+// The second result is false when nothing waits.
+func (s *Store) Claim(ctx context.Context, lease time.Duration) (Job, bool, error) {
+	id, err := claimScript.Run(ctx, s.redis, []string{queueKey, runningKey},
+		jobPrefix, s.after(lease)).Text()
+	if errors.Is(err, redis.Nil) {
+		return Job{}, false, nil
+	}
+	if err != nil {
+		return Job{}, false, err
+	}
+	job, err := s.Get(ctx, id)
+	if errors.Is(err, ErrNotFound) {
+		return Job{}, false, nil
+	}
+	return job, err == nil, err
+}
+
+// Changes a job only if this attempt still has it. Fields come after the third argument.
+// The job leaves the running set when the third argument is empty.
+var updateScript = redis.NewScript(`
+local state = redis.call('HMGET', KEYS[1], 'status', 'attempt')
+if state[1] ~= 'running' or state[2] ~= ARGV[2] then return 0 end
+if ARGV[3] == '' then
+  redis.call('ZREM', KEYS[2], ARGV[1])
+else
+  redis.call('ZADD', KEYS[2], ARGV[3], ARGV[1])
+end
+redis.call('HSET', KEYS[1], unpack(ARGV, 4))
+return 1`)
+
+func (s *Store) update(ctx context.Context, job Job, reportBy string, fields ...any) error {
+	args := append([]any{job.ID, job.Attempt, reportBy}, fields...)
+	changed, err := updateScript.Run(ctx, s.redis,
+		[]string{jobPrefix + job.ID, runningKey}, args...).Int()
+	if err == nil && changed == 0 {
+		return ErrLost
+	}
+	return err
+}
+
+// Heartbeat saves the progress and keeps the job for another lease.
+func (s *Store) Heartbeat(ctx context.Context, job Job, progress int, lease time.Duration) error {
+	return s.update(ctx, job, s.after(lease), "progress", progress)
+}
+
+// Complete marks the job as done.
+func (s *Store) Complete(ctx context.Context, job Job) error {
+	return s.update(ctx, job, "", "status", string(Done), "progress", 100)
+}
+
+// Fail marks the job as failed for good.
+func (s *Store) Fail(ctx context.Context, job Job, failure Failure) error {
+	return s.update(ctx, job, "", "status", string(Failed), "error", failure.Code, "errorFile", failure.File)
+}
+
+// Retry gives the job up. Recover queues it again after the delay.
+func (s *Store) Retry(ctx context.Context, job Job, delay time.Duration) error {
+	return s.update(ctx, job, s.after(delay), "progress", 0)
+}
+
+var recoverScript = redis.NewScript(`
+local ids = redis.call('ZRANGEBYSCORE', KEYS[2], '-inf', ARGV[2])
+for _, id in ipairs(ids) do
+  redis.call('ZREM', KEYS[2], id)
+  local key = ARGV[1] .. id
+  local attempt = redis.call('HGET', key, 'attempt')
+  if attempt then
+    if tonumber(attempt) >= tonumber(ARGV[3]) then
+      redis.call('HSET', key, 'status', 'failed', 'error', ARGV[4])
+    else
+      redis.call('HSET', key, 'status', 'queued', 'progress', 0)
+      redis.call('RPUSH', KEYS[1], id)
+    end
+  end
+end
+return #ids`)
+
+// Recover queues jobs again when their worker stopped reporting, and fails those that have
+// used all their attempts. It returns how many it found.
+func (s *Store) Recover(ctx context.Context) (int, error) {
+	return recoverScript.Run(ctx, s.redis, []string{queueKey, runningKey},
+		jobPrefix, s.after(0), maxAttempts, CodeInternal).Int()
+}
+
+var rateScript = redis.NewScript(`
+local count = redis.call('INCR', KEYS[1])
+if count == 1 then redis.call('PEXPIRE', KEYS[1], ARGV[1]) end
+return {count, redis.call('PTTL', KEYS[1])}`)
+
+// Allow counts one request and reports whether it is within the limit. If not, it returns
+// how long to wait. Redis forgets the key when the window ends.
+func (s *Store) Allow(ctx context.Context, key string, count int, window time.Duration) (bool, time.Duration, error) {
+	result, err := rateScript.Run(ctx, s.redis, []string{ratePrefix + key}, window.Milliseconds()).Int64Slice()
+	if err != nil {
+		return false, 0, err
+	}
+	return result[0] <= int64(count), time.Duration(result[1]) * time.Millisecond, nil
+}
+
+func (s *Store) after(wait time.Duration) string {
+	return strconv.FormatInt(s.now().Add(wait).UnixMilli(), 10)
+}
