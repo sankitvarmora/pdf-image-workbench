@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sankitvarmora/pdf-image-workbench/api/internal/botcheck"
 	"github.com/sankitvarmora/pdf-image-workbench/api/internal/config"
 	"github.com/sankitvarmora/pdf-image-workbench/api/internal/httpx"
 	"github.com/sankitvarmora/pdf-image-workbench/api/internal/jobs"
@@ -109,7 +110,8 @@ func newService(t *testing.T) *service {
 	api := &httpx.Server{
 		Jobs: env.Jobs, Storage: files, Tools: testTools, Now: env.Now,
 		Limits: limits, FileTTL: time.Hour, LinkTTL: 15 * time.Minute,
-		UploadTimeout: time.Minute, MaxQueue: 100, JobRate: rate, ReadRate: rate,
+		UploadTimeout: time.Minute, MaxQueue: 100, MaxRunning: 100,
+		JobRate: rate, RangeRate: rate, ReadRate: rate, Bots: botcheck.Off{},
 	}
 	return &service{
 		Env: env, t: t, storage: files, api: api.Handler(),
@@ -133,20 +135,25 @@ type jobAnswer struct {
 
 func (s *service) create(options joinOptions, files ...string) jobAnswer {
 	s.t.Helper()
+	sizes := make([]int, len(files))
+	for i, content := range files {
+		sizes[i] = len(content)
+	}
+	text, _ := json.Marshal(map[string]any{"tool": "join", "options": options, "files": sizes})
+	var job jobAnswer
+	s.send(httptest.NewRequest(http.MethodPost, "/jobs", bytes.NewReader(text)), http.StatusCreated, &job)
+
 	var body bytes.Buffer
 	form := multipart.NewWriter(&body)
-	_ = form.WriteField("tool", "join")
-	text, _ := json.Marshal(options)
-	_ = form.WriteField("options", string(text))
 	for _, content := range files {
 		part, _ := form.CreateFormFile("files", "private name.txt")
 		_, _ = io.WriteString(part, content)
 	}
 	_ = form.Close()
-	request := httptest.NewRequest(http.MethodPost, "/jobs", &body)
+	request := httptest.NewRequest(http.MethodPost, "/jobs/"+job.ID+"/files", &body)
 	request.Header.Set("Content-Type", form.FormDataContentType())
-	var job jobAnswer
-	s.send(request, http.StatusAccepted, &job)
+	request.Header.Set("Authorization", "Bearer "+job.Token)
+	s.send(request, http.StatusAccepted, &jobAnswer{})
 	return job
 }
 

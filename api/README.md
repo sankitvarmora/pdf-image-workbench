@@ -24,13 +24,21 @@ docker compose --profile scan down -v
 
 ## Use it
 
-Send `tool` first, then `options` (JSON, may be left out), then the files:
+First ask for a place, with the size of each file in bytes. Every limit is checked here, before anything is uploaded. `options` may be left out:
 
 ```bash
-curl -F tool=merge-pdf -F 'options={}' -F files=@one.pdf -F files=@two.pdf localhost:8080/jobs
+curl -d '{"tool":"merge-pdf","options":{},"files":[52100,48200]}' localhost:8080/jobs
 ```
 
 The answer has an `id` and a `token`. Every other call needs the token. It isn't a login: it only stops other people from reading the job.
+
+Then send the files, within 1 minute:
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" -F files=@one.pdf -F files=@two.pdf localhost:8080/jobs/$ID/files
+```
+
+Then ask how it goes, and get the result:
 
 ```bash
 curl -H "Authorization: Bearer $TOKEN" localhost:8080/jobs/$ID
@@ -79,15 +87,30 @@ A refused request gets problem JSON (RFC 9457) with a `code` for programs and a 
 
 | Status | `code` |
 |---|---|
-| 400 | `invalid_form`, `unknown_tool`, `invalid_options`, `too_few_files`, `upload_stopped` |
+| 400 | `invalid_request`, `invalid_form`, `unknown_tool`, `invalid_options`, `too_few_files`, `empty_file`, `upload_stopped` |
+| 403 | `bot_check_failed` |
 | 404 | `job_not_found`: wrong id, wrong token, or older than 1 hour |
-| 409 | `job_not_done` |
-| 413 | `file_too_large`, `too_many_files`, `upload_too_large`, `field_too_large` |
+| 409 | `job_not_done`, `already_uploaded` |
+| 413 | `file_too_large`, `too_many_files`, `upload_too_large` |
 | 415 | `wrong_file_type` |
-| 429 | `too_many_requests`, with `Retry-After` |
+| 429 | `too_many_requests` or `too_many_jobs`, with `Retry-After` |
 | 503 | `busy` (with `Retry-After`), `unavailable` |
 
-A job that fails later has `status: "failed"` and an `error` with a `code` and a `message`: `file_damaged`, `file_unreadable`, `file_has_password`, `no_text_found`, `text_already_there`, `too_many_pages`, `virus_found`, `took_too_long` or `processing_failed`. `file` is the number of the file, counted from 1.
+A job that fails later has `status: "failed"` and an `error` with a `code` and a `message`: `file_damaged`, `file_unreadable`, `file_has_password`, `no_text_found`, `text_already_there`, `too_many_pages`, `picture_too_large`, `unpacks_too_large`, `virus_found`, `took_too_long` or `processing_failed`. `file` is the number of the file, counted from 1.
+
+## Abuse protection
+
+The limits per address, per range and for the queue are in [.env.example](.env.example). What each one does is in [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md), section 9.1.
+
+The bot check is Cloudflare Turnstile. It is off until both keys are set:
+
+1. In the Cloudflare dashboard, add a Turnstile widget with the mode **Invisible**, and with the website's domain.
+2. Set its site key as `NEXT_PUBLIC_TURNSTILE_SITE_KEY` when you build the website.
+3. Set its secret key as `TURNSTILE_SECRET_KEY` here. Never commit it.
+
+Set both or neither. With only the secret key, every upload is refused.
+
+To try it on your computer, use Cloudflare's test keys, which always pass: site key `1x00000000000000000000BB`, secret key `1x0000000000000000000000000000000AA`.
 
 ## Settings
 
@@ -95,7 +118,8 @@ A job that fails later has `status: "failed"` and an `error` with a `code` and a
 
 Before production:
 
-- Set `TRUSTED_PROXIES`, or all visitors behind the load balancer share one rate limit.
+- Set `TRUSTED_PROXIES`, or all visitors behind the load balancer share one address: 3 jobs at a time for everyone together.
+- Set both Turnstile keys. Without them, there is no bot check, and the API says so in its log when it starts.
 - Set `CLAMD_ADDR`. Without it, files aren't scanned.
 - Allow `GET` from the website in the bucket's CORS rules. The browser downloads results from there.
 - Set `ALLOWED_ORIGINS` here, and `NEXT_PUBLIC_API_URL` when you build the website.

@@ -3,12 +3,16 @@ package tools
 import (
 	"archive/zip"
 	"bytes"
+	"compress/flate"
 	"context"
+	"encoding/binary"
 	"errors"
+	"hash/crc32"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -33,6 +37,51 @@ func zipOf(t *testing.T, entries map[string]string) []byte {
 	return content.Bytes()
 }
 
+// bomb is a ZIP with one part of 10 MB of zeros, which says that it has another size.
+func bomb(t *testing.T, says uint64) []byte {
+	t.Helper()
+	zeros := make([]byte, 10<<20)
+	var packed bytes.Buffer
+	writer, _ := flate.NewWriter(&packed, flate.BestSpeed)
+	_, _ = writer.Write(zeros)
+	_ = writer.Close()
+	var content bytes.Buffer
+	archive := zip.NewWriter(&content)
+	entry, err := archive.CreateRaw(&zip.FileHeader{
+		Name: "word/document.xml", Method: zip.Deflate, CRC32: crc32.ChecksumIEEE(zeros),
+		CompressedSize64: uint64(packed.Len()), UncompressedSize64: says,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = entry.Write(packed.Bytes())
+	_ = archive.Close()
+	return content.Bytes()
+}
+
+func manyParts(t *testing.T) []byte {
+	t.Helper()
+	var content bytes.Buffer
+	archive := zip.NewWriter(&content)
+	for i := range maxEntries + 1 {
+		if _, err := archive.CreateHeader(&zip.FileHeader{Name: "word/" + strconv.Itoa(i)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_ = archive.Close()
+	return content.Bytes()
+}
+
+// pngHeader is the start of a picture. Its size is there, but its pixels aren't.
+func pngHeader(width, height uint32) string {
+	header := []byte("IHDR")
+	header = binary.BigEndian.AppendUint32(header, width)
+	header = binary.BigEndian.AppendUint32(header, height)
+	header = append(header, 8, 2, 0, 0, 0)
+	content := append([]byte("\x89PNG\r\n\x1a\n\x00\x00\x00\x0d"), header...)
+	return string(binary.BigEndian.AppendUint32(content, crc32.ChecksumIEEE(header)))
+}
+
 func oldFile(part string) []byte { return slices.Concat(oldStart, partName(part)) }
 
 func TestOfficeCheck(t *testing.T) {
@@ -51,17 +100,24 @@ func TestOfficeCheck(t *testing.T) {
 		{"old file", powerPoint, oldFile("PowerPoint Document"), ".ppt", ""},
 		{"old file of another program", word, oldFile("Workbook"), "", jobs.CodeUnread},
 		{"password", word, oldFile(lockedPart), "", jobs.CodeLocked},
+		{"picture", word, zipOf(t, map[string]string{"word/a.xml": "x", "word/media/a.png": pngHeader(1000, 1000)}), ".docx", ""},
+		{"huge picture", word, zipOf(t, map[string]string{"word/a.xml": "x", "word/media/a.png": pngHeader(50_000, 50_000)}),
+			".docx", jobs.CodePicture},
+		{"ZIP bomb", word, bomb(t, maxUnzipped), ".docx", jobs.CodeUnpacked},
+		{"ZIP bomb that lies", word, bomb(t, 10), ".docx", jobs.CodeUnread},
+		{"too many parts", word, manyParts(t), ".docx", jobs.CodeUnpacked},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			path := filepath.Join(t.TempDir(), "in-0")
 			if err := os.WriteFile(path, tt.content, 0o600); err != nil {
 				t.Fatal(err)
 			}
-			got, err := tt.kind.check(path)
+			got, err := tt.kind.check(path, 1_000_000)
 			var failure jobs.Failure
 			errors.As(err, &failure)
-			if got != tt.want || failure.Code != tt.code {
+			if err == nil && got != tt.want || failure.Code != tt.code {
 				t.Errorf("check = %q, %v, want %q, %q", got, err, tt.want, tt.code)
 			}
 		})
@@ -88,7 +144,7 @@ func run(t *testing.T, tool Tool, content []byte, options string) ([]byte, error
 	}
 	err := tool.Run(context.Background(), Task{
 		Inputs: []string{input}, Output: output, Options: []byte(options),
-		Limits: config.Limits{MaxPages: 5}, Progress: func(int) {},
+		Limits: config.Limits{MaxPages: 5, MaxMegapixels: 100}, Progress: func(int) {},
 	})
 	result, _ := os.ReadFile(output)
 	return result, err

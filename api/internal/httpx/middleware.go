@@ -35,10 +35,11 @@ func (s *Server) allowOrigins(next http.Handler) http.Handler {
 	})
 }
 
-// limitRate counts requests per address. The limit is the same for every visitor.
-func (s *Server) limitRate(name string, rate config.Rate, next http.HandlerFunc) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		key := name + ":" + rateKey(s.clientIP(r))
+// limitRate counts requests per address, or per group of addresses when `keyOf` makes one key
+// for all of them. The limit is the same for every visitor.
+func (s *Server) limitRate(name string, rate config.Rate, keyOf func(netip.Addr) string, next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		key := name + ":" + keyOf(s.clientIP(r))
 		allowed, wait, err := s.Jobs.Allow(r.Context(), key, rate.Count, rate.Window)
 		if err != nil {
 			serverError(w, r, "rate limit", err)
@@ -50,7 +51,7 @@ func (s *Server) limitRate(name string, rate config.Rate, next http.HandlerFunc)
 			return
 		}
 		next(w, r)
-	})
+	}
 }
 
 // clientIP finds the visitor's address. Anyone can send X-Forwarded-For, so it counts only
@@ -85,6 +86,19 @@ func rateKey(addr netip.Addr) string {
 		if prefix, err := addr.WithZone("").Prefix(64); err == nil {
 			return prefix.Addr().String()
 		}
+	}
+	return addr.String()
+}
+
+// rangeKey groups the addresses that one owner often has together: a /24 of IPv4, or a /48
+// of IPv6. Without it, someone with many addresses gets the limit once for each.
+func rangeKey(addr netip.Addr) string {
+	bits := 24
+	if addr.Is6() {
+		bits = 48
+	}
+	if prefix, err := addr.WithZone("").Prefix(bits); err == nil {
+		return prefix.String()
 	}
 	return addr.String()
 }

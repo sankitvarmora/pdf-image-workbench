@@ -1,4 +1,7 @@
 import type { FileInfo } from '@/components/tool-page/tool-page';
+import { ToolError } from '@/lib/tool-job';
+import { limits, maxPixels } from '@/src/config/limits';
+import { readImageSize } from './image-size';
 
 /** Makes previews one after another in its own worker, which stops when it runs out. */
 class PreviewLane {
@@ -36,13 +39,18 @@ class PreviewLane {
 let lanes: PreviewLane[] | undefined;
 
 /**
- * Makes a small preview, for a tool's `readFile`. Throws when the picture is damaged. A tile
- * must never show the picture itself: a 12 MP photo takes 48 MB once it's opened.
+ * Makes a small preview, for a tool's `readFile`. Throws when the picture is damaged, and
+ * a ToolError when it has too many pixels, before anything opens it. A tile must never show
+ * the picture itself: a 12 MP photo takes 48 MB once it's opened.
  */
-export function readImage(file: File): Promise<FileInfo> {
+export async function readImage(file: File): Promise<FileInfo> {
+  const size = await readImageSize(file);
+  if (size && size.width * size.height > maxPixels) {
+    throw new ToolError(`Over ${limits.maxMegapixels} megapixels`);
+  }
   // Browsers other than Safari can't open HEIC, but tools can.
   if (/\.hei[cf]$/i.test(file.name) || typeof OffscreenCanvas === 'undefined') {
-    return Promise.resolve({});
+    return {};
   }
   // Two at most, because each one has a full-size picture open.
   lanes ??= Array.from(

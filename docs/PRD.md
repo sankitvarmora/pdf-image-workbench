@@ -36,7 +36,7 @@ The site is **100% free for everyone**. There is no login, no signup, no paid pl
 |---|---|---|---|
 | 1 | **Privacy-first browser processing** | Core tools run client-side (WebAssembly + JS). No upload, no server copy, nothing to delete. Server processing is opt-in, clearly labelled, and only used for heavy jobs (Office-quality conversion, large OCR, AI). | A "Processed on your device: 0 bytes uploaded" badge on every local tool. A public "How it works" page. Tools keep working with Wi-Fi off (PWA). Each tool's page lists exactly which network calls it makes. |
 | 2 | **Speed** | No upload or download wait. Tool pages are light (≤ 200 KB JS before the engine is needed). WASM engines load lazily and stay cached. Works on mid-range Android over 4G. | A visible timer ("Done in 1.4 s"). Core Web Vitals in the green. Speed comparisons in marketing. |
-| 3 | **Free for everyone, no signup** | Every tool works with no account, no email and no captcha. There is one set of limits, and it is the same for every visitor. | No login wall and no paywall, ever. The limits are published on the site. |
+| 3 | **Free for everyone, no signup** | Every tool works with no account, no email and no captcha to solve. There is one set of limits, and it is the same for every visitor. | No login wall and no paywall, ever. The limits are published on the site. |
 
 ### 2.2 Goals and success metrics (first 12 months)
 
@@ -270,8 +270,9 @@ The limits are the same for every visitor and every tool.
 | Max file size | 100 MB per file |
 | Max files per job | 20 |
 | Max pages | 500 per PDF |
+| Max picture | 100 megapixels |
 
-- There is no cap on the number of jobs, and nothing is counted per person.
+- There is no quota on the number of jobs, and nothing is counted per person. Server tools do have limits per IP address, only to stop abuse (§8.3).
 - When a file is over a limit, the tool says which limit it is and what to do, before any work starts.
 - A tool may take fewer files when its job needs it, such as one file at a time. It never goes over these limits.
 - In the code, the numbers live only in `web/src/config/limits.ts`. Every tool reads them from there.
@@ -315,8 +316,8 @@ The limits are the same for every visitor and every tool.
 | Server processing | TLS 1.3. Files encrypted at rest. Auto-deleted within **1 hour** (signature files: 15 minutes). Never used for AI training. Never shared with third parties. Data stored in India (preferred) and the region stated on the tool. |
 | Logs | No file names or content in logs or analytics. IP addresses truncated. |
 | Law | Compliant with India's Digital Personal Data Protection Act 2023 and its Rules: consent notice in English and Hindi, a named grievance officer, data-principal rights (access, correction, erasure), breach notification. GDPR-ready for international users. |
-| Analytics and ads | Cookieless or consent-gated analytics. Ads must not get access to file data. Third-party scripts are not loaded on the processing view. A strict CSP. |
-| Abuse | Rate limiting and bot detection on server tools only, the same for everyone (no captchas). This protects the service from abuse and is not a usage quota. |
+| Analytics and ads | Cookieless or consent-gated analytics. Ads must not get access to file data. Third-party scripts are not loaded on the processing view, except the bot check when a server tool uploads. A strict CSP. |
+| Abuse | Server tools only, the same for everyone: limits per IP address and range, 3 jobs at a time per address, a queue limit, and an invisible bot check (Cloudflare Turnstile, nothing to solve). It protects the service from abuse and is not a usage quota. Every limit has a friendly message that says what to do. Details: `docs/ARCHITECTURE.md` §9.1. |
 | Certifications | ISO 27001 roadmap (V2) for B2B sales; a public security page and a responsible disclosure email at MVP. |
 
 ### 8.4 Accessibility

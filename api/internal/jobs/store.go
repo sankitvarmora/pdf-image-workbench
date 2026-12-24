@@ -16,6 +16,8 @@ const (
 	runningKey  = "papertuck:running"
 	jobPrefix   = "papertuck:job:"
 	ratePrefix  = "papertuck:rate:"
+	// The unfinished jobs of one visitor.
+	visitorPrefix = "papertuck:visitor:"
 
 	// maxAttempts is how often a job may start before it counts as failed.
 	maxAttempts = 3
@@ -44,29 +46,74 @@ func NewStore(client redis.UniversalClient, now func() time.Time) *Store {
 // Ping checks the connection.
 func (s *Store) Ping(ctx context.Context) error { return s.redis.Ping(ctx).Err() }
 
-// Create saves a job and puts it at the end of the queue.
-func (s *Store) Create(ctx context.Context, job Job) error {
+// Saves a job if the visitor has fewer than ARGV[2] others that aren't finished. The set of a
+// visitor can hold finished jobs, which are taken out here.
+var reserveScript = redis.NewScript(`
+local open = {reserved = true, uploading = true, queued = true, running = true}
+local count = 0
+for _, id in ipairs(redis.call('SMEMBERS', KEYS[1])) do
+  if open[redis.call('HGET', ARGV[1] .. id, 'status') or ''] then
+    count = count + 1
+  else
+    redis.call('SREM', KEYS[1], id)
+  end
+end
+if count >= tonumber(ARGV[2]) then return 0 end
+redis.call('HSET', KEYS[2], unpack(ARGV, 6))
+redis.call('EXPIREAT', KEYS[2], ARGV[4])
+redis.call('SADD', KEYS[1], ARGV[3])
+redis.call('EXPIREAT', KEYS[1], ARGV[5])
+return 1`)
+
+// Reserve saves a job whose files are still to come. It returns false when the visitor has
+// `most` jobs already that aren't finished. The job is forgotten if StartUpload doesn't come
+// within the time to start.
+func (s *Store) Reserve(ctx context.Context, job Job, visitor string, most int, toStart time.Duration) (bool, error) {
 	options := string(job.Options)
 	if options == "" {
 		options = "{}"
 	}
-	key := jobPrefix + job.ID
-	_, err := s.redis.TxPipelined(ctx, func(pipe redis.Pipeliner) error {
-		pipe.HSet(ctx, key,
-			"tool", job.Tool,
-			"queue", job.Queue,
-			"options", options,
-			"files", job.Files,
-			"status", string(Queued),
-			"token", job.tokenHash,
-			"created", job.CreatedAt.Unix(),
-			"expires", job.ExpiresAt.Unix(),
-		)
-		pipe.ExpireAt(ctx, key, job.ExpiresAt)
-		pipe.RPush(ctx, queuePrefix+job.Queue, job.ID)
-		return nil
-	})
+	return reserveScript.Run(ctx, s.redis, []string{visitorPrefix + visitor, jobPrefix + job.ID},
+		jobPrefix, most, job.ID, s.now().Add(toStart).Unix(), job.ExpiresAt.Unix(),
+		"tool", job.Tool,
+		"queue", job.Queue,
+		"options", options,
+		"files", job.Files,
+		"bytes", job.Bytes,
+		"status", string(Reserved),
+		"token", job.tokenHash,
+		"created", job.CreatedAt.Unix(),
+		"expires", job.ExpiresAt.Unix(),
+	).Bool()
+}
+
+// Moves a job from one status to the next, and says when to forget it.
+var advanceScript = redis.NewScript(`
+if redis.call('HGET', KEYS[1], 'status') ~= ARGV[1] then return 0 end
+redis.call('HSET', KEYS[1], 'status', ARGV[2])
+redis.call('EXPIREAT', KEYS[1], ARGV[3])
+if KEYS[2] then redis.call('RPUSH', KEYS[2], ARGV[4]) end
+return 1`)
+
+func (s *Store) advance(ctx context.Context, from, to Status, forget time.Time, id string, keys ...string) error {
+	changed, err := advanceScript.Run(ctx, s.redis, append([]string{jobPrefix + id}, keys...),
+		string(from), string(to), forget.Unix(), id).Bool()
+	if err == nil && !changed {
+		return ErrNotFound
+	}
 	return err
+}
+
+// StartUpload keeps a reserved job for as long as its upload may take. Only one upload can
+// start. Any other gets ErrNotFound.
+func (s *Store) StartUpload(ctx context.Context, job Job, limit time.Duration) error {
+	return s.advance(ctx, Reserved, Uploading, s.now().Add(limit), job.ID)
+}
+
+// Enqueue puts an uploaded job at the end of its queue. It returns ErrNotFound when the job
+// was deleted during the upload.
+func (s *Store) Enqueue(ctx context.Context, job Job) error {
+	return s.advance(ctx, Uploading, Queued, job.ExpiresAt, job.ID, queuePrefix+job.Queue)
 }
 
 // Get reads a job.
@@ -88,6 +135,7 @@ func (s *Store) Get(ctx context.Context, id string) (Job, error) {
 		tokenHash: fields["token"],
 	}
 	job.Files, _ = strconv.Atoi(fields["files"])
+	job.Bytes, _ = strconv.ParseInt(fields["bytes"], 10, 64)
 	job.Progress, _ = strconv.Atoi(fields["progress"])
 	job.Attempt, _ = strconv.Atoi(fields["attempt"])
 	job.Failure.File, _ = strconv.Atoi(fields["errorFile"])

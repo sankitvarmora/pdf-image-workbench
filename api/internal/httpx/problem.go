@@ -25,9 +25,13 @@ var (
 	problemNotFound = newProblem(http.StatusNotFound, "job_not_found",
 		"We can't find this job. Files are deleted after 1 hour.")
 	problemRate = newProblem(http.StatusTooManyRequests, "too_many_requests",
-		"Too many requests from your network. Wait a few minutes, then try again.")
+		"Too many files came from your network in a short time. Please wait a few minutes, then try again.")
 	problemBusy = newProblem(http.StatusServiceUnavailable, "busy",
-		"Too many people are using this right now. Try again in a minute.")
+		"Many people are using this tool right now. Please wait a few minutes, then try again.")
+	problemBot = newProblem(http.StatusForbidden, "bot_check_failed",
+		"We couldn't check that this upload comes from a person. Reload the page, then try again.")
+	problemUploaded = newProblem(http.StatusConflict, "already_uploaded",
+		"These files were sent already. Start again to send others.")
 	problemUnavailable = newProblem(http.StatusServiceUnavailable, "unavailable",
 		"Something went wrong on our side. Try again in a few minutes.")
 )

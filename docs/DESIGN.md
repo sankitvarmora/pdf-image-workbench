@@ -713,7 +713,8 @@ Category icons: PDF `file-text`, Image `image`, Convert `arrow-right-left`, AI `
 - Show those lines only on tools that run fully in the browser.
 - If a tool sends a file to a server, say so before the file is chosen. State what is sent, where, and when it is deleted.
 - A page-wide claim, such as the footer line, must be true for every live tool. Some use our server, so the home page and footer say "You always know where your files go", never "Your files stay on your device" or "no uploads". Don't write "most tools" until it is true of the live ones.
-- A server tool shows "This tool uploads your file to our server. We delete it after 1 hour." in its header and again under its button.
+- A server tool shows "This tool uploads your file to our server. We delete it after 1 hour." in its header and again under its button. When the bot check is on, it adds "Cloudflare checks that the upload comes from a person."
+- A limit says what happened and what to do, never an error code: "We're still working on 3 jobs from your network. Please wait a few minutes for one to finish, then try again."
 - Do not add analytics, fonts or scripts that send file names or contents anywhere.
 
 ## 13. Open decisions

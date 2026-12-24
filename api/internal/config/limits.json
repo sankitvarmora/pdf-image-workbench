@@ -1,5 +1,6 @@
 {
   "maxFileMB": 100,
   "maxFiles": 20,
-  "maxPages": 500
+  "maxPages": 500,
+  "maxMegapixels": 100
 }

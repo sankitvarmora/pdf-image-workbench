@@ -11,7 +11,8 @@ func TestLoadDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Limits.MaxFileBytes() < 1 || cfg.Limits.MaxFiles < 1 || cfg.Limits.MaxPages < 1 {
+	if cfg.Limits.MaxFileBytes() < 1 || cfg.Limits.MaxFiles < 1 || cfg.Limits.MaxPages < 1 ||
+		cfg.Limits.MaxPixels() < 1 {
 		t.Errorf("limits = %+v, want them from limits.json", cfg.Limits)
 	}
 	if cfg.FileTTL != time.Hour {
@@ -25,6 +26,7 @@ func TestLoadRejectsBadValues(t *testing.T) {
 		{"FILE_TTL", "soon"},
 		{"RATE_LIMIT_JOBS", "0"},
 		{"JOB_TIMEOUT", "-1s"},
+		{"MAX_RUNNING_JOBS", "none"},
 		{"TRUSTED_PROXIES", "10.0.0.0"},
 	}
 	for _, tt := range tests {

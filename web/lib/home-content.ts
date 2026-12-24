@@ -25,7 +25,7 @@ export const homeFaq: readonly FaqItem[] = [
   },
   {
     question: 'Is there a file size limit?',
-    answer: `Yes. Each file can be up to ${limits.maxFileMB} MB, with up to ${limits.maxFiles} files at a time and ${limits.maxPages} pages in each PDF. The limits are the same for everyone.`,
+    answer: `Yes. Each file can be up to ${limits.maxFileMB} MB, with up to ${limits.maxFiles} files at a time and ${limits.maxPages} pages in each PDF. A picture can have up to ${limits.maxMegapixels} million pixels. The limits are the same for everyone.`,
   },
   {
     question: 'Do the AI tools work the same way?',

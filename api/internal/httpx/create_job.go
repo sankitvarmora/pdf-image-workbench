@@ -12,15 +12,20 @@ import (
 	"os"
 	"time"
 
+	"github.com/sankitvarmora/pdf-image-workbench/api/internal/botcheck"
 	"github.com/sankitvarmora/pdf-image-workbench/api/internal/jobs"
 	"github.com/sankitvarmora/pdf-image-workbench/api/internal/storage"
 	"github.com/sankitvarmora/pdf-image-workbench/api/internal/tools"
 )
 
 const (
-	maxFieldBytes = 16 << 10
-	// Room for the fields and the headers of the parts, on top of the files.
-	formOverhead = 1 << 20
+	maxRequestBytes = 32 << 10
+	// Room for the headers of the parts, on top of the files.
+	formOverhead = 64 << 10
+	// The upload must start this soon after the job is reserved.
+	timeToStart = time.Minute
+	// In bytes a second. About what a phone gets on a bad 2G connection.
+	slowestUpload = 16 << 10
 )
 
 func badRequest(code, detail string) problem {
@@ -31,115 +36,215 @@ func tooLarge(code, detail string) problem {
 	return newProblem(http.StatusRequestEntityTooLarge, code, detail)
 }
 
-// handleCreateJob takes a form with the fields `tool`, `options` (JSON, may be left out) and
-// `files`, in this order. That way a wrong tool is refused before its files are read.
+type createJobRequest struct {
+	Tool    string          `json:"tool"`
+	Options json.RawMessage `json:"options"`
+	// Files has the size of each file, in bytes.
+	Files []int64 `json:"files"`
+	// BotToken comes from the bot check on the page.
+	BotToken string `json:"botToken"`
+}
+
+// handleCreateJob reserves a job. It applies every limit before the files are sent, so nobody
+// uploads 100 MB to hear that it was too much.
 func (s *Server) handleCreateJob(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	// Slow phones need much longer than the rest of the API allows.
-	_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(s.UploadTimeout))
-	r.Body = http.MaxBytesReader(w, r.Body, int64(s.Limits.MaxFiles)*s.Limits.MaxFileBytes()+formOverhead)
+	var request createJobRequest
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxRequestBytes))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&request); err != nil {
+		writeProblem(w, badRequest("invalid_request", "Send the tool and the size of each file as JSON."))
+		return
+	}
+	job, token := jobs.New(request.Tool, s.Now(), s.FileTTL)
+	if err := s.reserve(ctx, &job, request, rateKey(s.clientIP(r))); err != nil {
+		s.refuse(w, r, "reserve job", err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, "application/json", newJobResponse(job, token))
+}
 
-	job, token := jobs.New("", s.Now(), s.FileTTL)
-	err := s.readForm(r, &job)
-	if err == nil {
-		err = s.Jobs.Create(ctx, job)
+func (s *Server) reserve(ctx context.Context, job *jobs.Job, request createJobRequest, visitor string) error {
+	tool, found := s.Tools[request.Tool]
+	if !found {
+		return badRequest("unknown_tool", "This tool doesn't exist.")
+	}
+	job.Queue, job.Options = tool.Engine, request.Options
+	if len(job.Options) == 0 {
+		job.Options = json.RawMessage("{}")
+	}
+	if err := checkOptions(tool, job.Options); err != nil {
+		return err
+	}
+	if err := s.checkSizes(tool, request.Files); err != nil {
+		return err
+	}
+	job.Files = len(request.Files)
+	for _, size := range request.Files {
+		job.Bytes += size
+	}
+	if err := s.checkQueue(ctx, tool); err != nil {
+		return err
+	}
+	// After the checks above, because a token works only once.
+	if err := s.Bots.Check(ctx, request.BotToken); errors.Is(err, botcheck.ErrFailed) {
+		return problemBot
+	} else if err != nil {
+		return err
+	}
+	reserved, err := s.Jobs.Reserve(ctx, *job, visitor, s.MaxRunning, timeToStart)
+	if err == nil && !reserved {
+		return newProblem(http.StatusTooManyRequests, "too_many_jobs", fmt.Sprintf(
+			"We're still working on %s from your network. Please wait a few minutes for one to finish, then try again.",
+			countJobs(s.MaxRunning)))
+	}
+	return err
+}
+
+func (s *Server) checkSizes(tool tools.Tool, sizes []int64) error {
+	most := s.Limits.MaxFiles
+	if tool.MaxFiles > 0 {
+		most = min(most, tool.MaxFiles)
+	}
+	if len(sizes) > most {
+		return tooLarge("too_many_files", fmt.Sprintf("Add %s or fewer.", countFiles(most)))
+	}
+	if len(sizes) < tool.MinFiles {
+		return badRequest("too_few_files", fmt.Sprintf("Add %s or more.", countFiles(tool.MinFiles)))
+	}
+	for i, size := range sizes {
+		if size < 1 {
+			return badRequest("empty_file", fmt.Sprintf("File %d is empty. Choose another file.", i+1))
+		}
+		if size > s.Limits.MaxFileBytes() {
+			return s.fileTooLarge(i + 1)
+		}
+	}
+	return nil
+}
+
+func (s *Server) fileTooLarge(number int) problem {
+	return tooLarge("file_too_large", fmt.Sprintf(
+		"File %d is larger than %d MB. Make it smaller or split it, then try again.", number, s.Limits.MaxFileMB))
+}
+
+// handleUpload takes the files of a reserved job, as a form with a `files` field for each.
+func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
+	job, ok := s.findJob(w, r)
+	if !ok {
+		return
+	}
+	if job.Status != jobs.Reserved {
+		writeProblem(w, problemUploaded)
+		return
+	}
+	ctx, most := r.Context(), job.Bytes+formOverhead
+	limit := s.uploadTime(job.Bytes)
+	// The extra minute is for saving the last file.
+	err := s.Jobs.StartUpload(ctx, job, limit+time.Minute)
+	if errors.Is(err, jobs.ErrNotFound) {
+		// Another request came first. The job is its own now.
+		writeProblem(w, problemUploaded)
+		return
+	}
+	if err == nil && r.ContentLength > most {
+		err = readProblem(&http.MaxBytesError{Limit: most})
 	}
 	if err == nil {
+		_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(limit))
+		r.Body = http.MaxBytesReader(w, r.Body, most)
+		err = s.readFiles(r, job)
+	}
+	if err == nil {
+		err = s.Jobs.Enqueue(ctx, job)
+	}
+	if err == nil {
+		job.Status = jobs.Queued
 		slog.Info("job created", "job", job.ID, "tool", job.Tool, "files", job.Files)
-		writeJSON(w, http.StatusAccepted, "application/json", newJobResponse(job, token))
+		writeJSON(w, http.StatusAccepted, "application/json", newJobResponse(job, ""))
 		return
 	}
 
 	// The visitor may be gone, but the files must still go.
 	cleanCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 	defer cancel()
-	if err := storage.DeletePrefix(cleanCtx, s.Storage, job.Prefix()); err != nil {
+	if err := errors.Join(s.Jobs.Delete(cleanCtx, job),
+		storage.DeletePrefix(cleanCtx, s.Storage, job.Prefix())); err != nil {
 		slog.Error("delete stopped upload", "job", job.ID, "error", err)
 	}
-	var refused problem
-	if errors.As(err, &refused) {
-		if refused == problemBusy {
-			w.Header().Set("Retry-After", "60")
-		}
-		writeProblem(w, refused)
-		return
+	if errors.Is(err, jobs.ErrNotFound) {
+		err = problemNotFound
 	}
-	serverError(w, r, "create job", err)
+	s.refuse(w, r, "upload", err)
 }
 
-// checkQueue refuses a job that would wait too long, before its files are read.
+// uploadTime is long enough for a slow phone, but not for someone who sends a small file as
+// slowly as possible to keep others out.
+func (s *Server) uploadTime(size int64) time.Duration {
+	return min(s.UploadTimeout, time.Minute+time.Duration(size/slowestUpload)*time.Second)
+}
+
+// refuse answers with the problem in the error, or says that it was our fault.
+func (s *Server) refuse(w http.ResponseWriter, r *http.Request, action string, err error) {
+	var refused problem
+	if !errors.As(err, &refused) {
+		serverError(w, r, action, err)
+		return
+	}
+	if refused == problemBusy || refused.Status == http.StatusTooManyRequests {
+		w.Header().Set("Retry-After", "60")
+	}
+	writeProblem(w, refused)
+}
+
+// checkQueue refuses a job that would wait too long.
 func (s *Server) checkQueue(ctx context.Context, tool tools.Tool) error {
-	most := s.MaxQueue
-	if tool.MaxQueue > 0 {
-		most = min(most, tool.MaxQueue)
+	engines := map[string]int64{}
+	for _, other := range s.Tools {
+		engines[other.Engine] = 0
 	}
-	waiting, err := s.Jobs.QueueLength(ctx, tool.Engine)
-	if err != nil {
-		return err
+	total := int64(0)
+	for engine := range engines {
+		waiting, err := s.Jobs.QueueLength(ctx, engine)
+		if err != nil {
+			return err
+		}
+		engines[engine] = waiting
+		total += waiting
 	}
-	if waiting >= most {
-		slog.Warn("queue is full", "queue", tool.Engine, "waiting", waiting)
+	own := engines[tool.Engine]
+	if total >= s.MaxQueue || tool.MaxQueue > 0 && own >= tool.MaxQueue {
+		slog.Warn("queue is full", "queue", tool.Engine, "waiting", own, "total", total)
 		return problemBusy
 	}
 	return nil
 }
 
-// readForm checks the form and stores its files. It returns a problem when the request is
-// wrong, and another error when we are.
-func (s *Server) readForm(r *http.Request, job *jobs.Job) error {
+// readFiles checks and stores the files. There must be as many as announced.
+func (s *Server) readFiles(r *http.Request, job jobs.Job) error {
+	tool, found := s.Tools[job.Tool]
+	if !found {
+		return errors.New("unknown tool")
+	}
 	form, err := r.MultipartReader()
 	if err != nil {
 		return badRequest("invalid_form", "Send the files as multipart/form-data.")
 	}
-	var tool tools.Tool
-	for {
+	for number := 1; ; number++ {
 		part, err := form.NextPart()
-		if errors.Is(err, io.EOF) {
-			break
+		if errors.Is(err, io.EOF) && number == job.Files+1 {
+			return nil
 		}
-		if err != nil {
+		if err != nil && !errors.Is(err, io.EOF) {
 			return readProblem(err)
 		}
-		switch name := part.FormName(); {
-		case name == "tool" && job.Tool == "":
-			value, err := readField(part)
-			if err != nil {
-				return err
-			}
-			found := false
-			if tool, found = s.Tools[string(value)]; !found {
-				return badRequest("unknown_tool", "This tool doesn't exist.")
-			}
-			if err := s.checkQueue(r.Context(), tool); err != nil {
-				return err
-			}
-			job.Tool, job.Queue = tool.Slug, tool.Engine
-		case name == "options" && job.Tool != "" && job.Options == nil && job.Files == 0:
-			if job.Options, err = readField(part); err != nil {
-				return err
-			}
-			if err := checkOptions(tool, job.Options); err != nil {
-				return err
-			}
-		case name == "files" && job.Tool != "":
-			if err := s.storeFile(r.Context(), part, tool, job); err != nil {
-				return err
-			}
-		default:
-			return badRequest("invalid_form", "Send `tool` first, then `options`, then `files`.")
+		if err != nil || number > job.Files || part.FormName() != "files" {
+			return badRequest("invalid_form", "Send the same number of files as in the first request.")
+		}
+		if err := s.storeFile(r.Context(), part, tool, job, number); err != nil {
+			return err
 		}
 	}
-	if job.Tool == "" {
-		return badRequest("unknown_tool", "Send the name of a tool.")
-	}
-	if job.Files < tool.MinFiles {
-		return badRequest("too_few_files", fmt.Sprintf("Add %s or more.", countFiles(tool.MinFiles)))
-	}
-	if job.Options == nil {
-		job.Options = json.RawMessage("{}")
-		return checkOptions(tool, job.Options)
-	}
-	return nil
 }
 
 func checkOptions(tool tools.Tool, options json.RawMessage) error {
@@ -156,29 +261,16 @@ func countFiles(count int) string {
 	return fmt.Sprintf("%d files", count)
 }
 
-func readField(part *multipart.Part) ([]byte, error) {
-	value, err := io.ReadAll(io.LimitReader(part, maxFieldBytes+1))
-	if err != nil {
-		return nil, readProblem(err)
+func countJobs(count int) string {
+	if count == 1 {
+		return "1 job"
 	}
-	if len(value) > maxFieldBytes {
-		return nil, tooLarge("field_too_large", "A form field is too large.")
-	}
-	return value, nil
+	return fmt.Sprintf("%d jobs", count)
 }
 
 // storeFile checks one file and moves it to the storage. The storage needs the size first,
 // so the file goes through the local disk. Its name is never read.
-func (s *Server) storeFile(ctx context.Context, part *multipart.Part, tool tools.Tool, job *jobs.Job) error {
-	number := job.Files + 1
-	most := s.Limits.MaxFiles
-	if tool.MaxFiles > 0 {
-		most = min(most, tool.MaxFiles)
-	}
-	if number > most {
-		return tooLarge("too_many_files", fmt.Sprintf("Add %s or fewer.", countFiles(most)))
-	}
-
+func (s *Server) storeFile(ctx context.Context, part *multipart.Part, tool tools.Tool, job jobs.Job, number int) error {
 	file, err := os.CreateTemp("", "papertuck-upload-")
 	if err != nil {
 		return err
@@ -194,8 +286,7 @@ func (s *Server) storeFile(ctx context.Context, part *multipart.Part, tool tools
 		return err
 	}
 	if size > s.Limits.MaxFileBytes() {
-		return tooLarge("file_too_large",
-			fmt.Sprintf("File %d is larger than %d MB.", number, s.Limits.MaxFileMB))
+		return s.fileTooLarge(number)
 	}
 	start := make([]byte, min(size, tools.SniffSize))
 	if _, err := file.ReadAt(start, 0); err != nil && !errors.Is(err, io.EOF) {
@@ -208,11 +299,7 @@ func (s *Server) storeFile(ctx context.Context, part *multipart.Part, tool tools
 	if _, err := file.Seek(0, io.SeekStart); err != nil {
 		return err
 	}
-	if err := s.Storage.Put(ctx, job.InputKey(job.Files), file, size, "application/octet-stream"); err != nil {
-		return err
-	}
-	job.Files = number
-	return nil
+	return s.Storage.Put(ctx, job.InputKey(number-1), file, size, "application/octet-stream")
 }
 
 // uploadReader marks errors of the upload, so they aren't taken for errors of our disk.
@@ -229,7 +316,7 @@ func (u uploadReader) Read(p []byte) (int, error) {
 func readProblem(err error) problem {
 	var tooMuch *http.MaxBytesError
 	if errors.As(err, &tooMuch) {
-		return tooLarge("upload_too_large", "These files are too large together.")
+		return tooLarge("upload_too_large", "These files are larger than they were at first. Add them again, then try again.")
 	}
 	return badRequest("upload_stopped", "The upload stopped before the end. Try again.")
 }

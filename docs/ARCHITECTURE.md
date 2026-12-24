@@ -63,10 +63,11 @@ The same limits apply to every visitor and every tool (PRD §7).
 | Max file size | 100 MB per file |
 | Max files per job | 20 |
 | Max pages | 500 per PDF |
+| Max picture | 100 megapixels, on its own or inside a file |
 
 - The numbers live only in `web/src/config/limits.ts`. Every tool reads them from there.
 - The browser checks them before any work starts. The API checks the same numbers again, because a request can skip the browser. `npm run export-limits` in `web/` copies them to the API, and a test fails if the two differ.
-- There are no per-person quotas or usage counters. Server tools also have a rate limit per IP address, only to stop abuse (§9).
+- There are no per-person quotas or usage counters. Server tools also have limits per IP address, only to stop abuse (§9).
 
 ---
 
@@ -403,8 +404,9 @@ Base: `https://api.<domain>/v1`. JSON over HTTPS. There is no login, and no cook
 
 | Method | Path | Purpose | Release |
 |---|---|---|---|
-| POST | `/jobs` | A form with `tool`, `options` (JSON) and `files`, in this order → limits, type and rate checks → stores the files, queues the job → `202 {id, token, tool, status, progress, expiresAt}` | Built |
-| GET | `/jobs/{id}` | Status (`queued`, `running`, `done`, `failed`), progress %, `error {code, file, message}` | Built |
+| POST | `/jobs` | JSON with `tool`, `options`, `files` (the size of each) and `botToken` → every limit and the bot check, before anything is uploaded → `201 {id, token, tool, status, progress, expiresAt}` | Built |
+| POST | `/jobs/{id}/files` | A form with the `files`, started within 1 minute → type checks → stores the files, queues the job → `202` | Built |
+| GET | `/jobs/{id}` | Status (`reserved`, `uploading`, `queued`, `running`, `done`, `failed`), progress %, `error {code, file, message}` | Built |
 | GET | `/jobs/{id}/download` | `{url, fileName, expiresAt}`: a signed URL, valid 15 min or until the file is deleted. 409 until the job is done | Built |
 | GET | `/jobs/{id}/events` | Server-sent events for progress | V1 |
 | DELETE | `/jobs/{id}` | Stops the job and deletes its files. The site calls it when the person cancels or closes the page | Built |
@@ -483,7 +485,8 @@ The next tool gets the finished file from memory, so nothing is uploaded or adde
 **Lifecycle of one job:**
 
 ```
-1. POST /jobs → rate limit → checks each file (size, count, type) → stores it → job queued
+1. POST /jobs → limits per address and range → size, count, queue → bot check → a place is reserved
+   POST /jobs/{id}/files → checks and stores each file → job queued
 2. A worker takes the job, and reports every second. If it is silent for 30 s, another worker
    takes over. A job starts 3 times at most.
 3. Worker: download to local disk → virus scan → run the tool in its own process, without our
@@ -505,7 +508,7 @@ A tool error, a crash or a timeout ends the job, because it would only happen ag
 **Sandbox:** LibreOffice, Tesseract and Poppler open files from strangers, so each runs in a container next to its worker with no network at all, a read-only root, a non-root user, no capabilities, and limits on memory, CPU, processes and file size. Worker and sandbox share one work directory and talk over a Unix socket in it. The sandbox has no keys, runs one job at a time, and kills every process after each job. So a bad file can't reach the internet, our storage or another person's file. The worker never follows links out of that directory.
 
 - To handle more jobs, add worker and sandbox pairs, each with a work directory of its own. Never share one between pairs.
-- Time limits: 2 min for `go` and `office`, 45 min for `ocr`. The OCR queue takes 20 jobs at most, because files are deleted after an hour.
+- Time limits: 2 min for `go` and `office`, 45 min for `ocr`. The queue takes 200 `office` jobs and 20 `ocr` jobs at most, because files are deleted after an hour. All queues together take 500 (`MAX_QUEUE`).
 - Measured on a developer machine with 2 CPUs: 60 full pages in English and Hindi take 40 s.
 - Not built: a custom seccomp profile (Docker's default applies), and a stronger sandbox such as gVisor.
 
@@ -515,12 +518,35 @@ A tool error, a crash or a timeout ends the job, because it would only happen ag
 
 ## 9. Security essentials
 
-- Cloudflare WAF and rate limits in front of the API; the API also limits requests per IP address (IPv6 by /64). This only stops abuse and is the same for everyone. The address is kept in Redis until the window ends, 10 minutes at most, and never with a job. Set `TRUSTED_PROXIES` in production, or all visitors behind the load balancer share one limit.
+- Cloudflare WAF and rate limits in front of the API. The API has its own limits, in §9.1.
 - Job tokens: random 256-bit values, stored hashed, useless once the job expires (1 h).
 - Secrets in the DO/GitHub secret stores; least-privilege Spaces keys (object read/write/delete on `jobs/` only).
 - Dependency and licence scanning in CI; container image scanning (Trivy, Apache-2.0).
 - HTML/URL → PDF: SSRF guard (§2.5).
 - ClamAV scan for server uploads (GPL-2.0, runs as a separate daemon; server-side only). It is on when `CLAMD_ADDR` is set. A file that can't be scanned isn't processed.
+
+### 9.1 Abuse protection
+
+Only for tools on our server, and the same for everyone. Tools in the browser cost us nothing, so they only have the limits in §1.2.
+
+| Protection | Default | Setting |
+|---|---|---|
+| New jobs per IP address (IPv6 by /64) | 60 in 10 min | `RATE_LIMIT_JOBS` |
+| New jobs per IP range (IPv4 /24, IPv6 /48) | 300 in 10 min | `RATE_LIMIT_RANGE` |
+| Unfinished jobs per IP address, from the upload until they are done | 3 | `MAX_RUNNING_JOBS` |
+| Waiting jobs in all queues together | 500 | `MAX_QUEUE` |
+| Uploads at the same time, per API server | 20 | none |
+| Time for an upload | 1 min, plus 1 s for each 16 KB, 15 min at most | `UPLOAD_TIMEOUT` |
+| Bot check: Cloudflare Turnstile, invisible | Off without keys | `TURNSTILE_SECRET_KEY` |
+
+- **Before the upload:** the page first sends only the tool, the options and the size of each file. Everything in the table, and the file limits, is checked then.
+- **Turnstile:** its script comes from Cloudflare, which allows no other address. This is the one script we don't host. It loads when an upload to our server starts, never for a tool in the browser, and it gets no file or file name. We send Cloudflare only its token to check, not the visitor's address, but Cloudflare sees that address when the browser loads the script. The note on each server tool says so, and the privacy policy must too. If Cloudflare can't be reached, uploads stop.
+- **ZIP bombs:** an Office file may unpack to 600 MB and 20,000 parts. It is unpacked once to count, because the sizes in a ZIP can lie. PDF streams that hold objects are limited by pdfcpu.
+- **Huge pictures:** the size is read from the picture's header, before anything opens it. Not read: JPEG 2000 and JBIG2 inside a PDF (the size that the PDF gives still counts), EMF, WMF, and pictures in Office files from before 2007. For those, the sandbox's limits on memory and time have to do.
+- **Thousands of pages:** pages are counted one by one, because the total in a PDF can lie.
+- **What we keep:** Redis has the address with a count until its window ends (10 min at most), and with the random ids of its jobs until an hour after the last one was made. It is never in a log or in the job itself.
+- Many people on an Indian mobile network can share one IPv4 address, and so these limits. Watch how often `too_many_jobs` comes, and raise `MAX_RUNNING_JOBS` if it stops real visitors.
+- Set `TRUSTED_PROXIES` in production, or all visitors behind the load balancer share one address.
 
 ---
 

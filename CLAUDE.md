@@ -40,6 +40,7 @@ api/                  Go service
   internal/tools/     One file per server tool, listed in `All`
   internal/storage/   S3-compatible storage and signed URLs
   internal/scan/      Virus scan hook, and ClamAV
+  internal/botcheck/  Bot check hook, and Cloudflare Turnstile
   docker-compose.yml  API, worker, Valkey, storage and ClamAV for local use
 docs/                 PRD, architecture, design system, design images
 web/
@@ -58,11 +59,13 @@ web/
   lib/home-content.ts Home page FAQ and quotes
   lib/tool-content.ts How-to steps and FAQ for each tool, by slug
   lib/tool-job.ts     Types for a tool's process function, and ToolError
+  lib/bot-check.ts    Invisible Turnstile check, for uploads to our server only
   lib/server-job.ts   Runs a tool on our server: upload, polling, download, cancel
   lib/worker-job.ts   Runs a tool's work in a Web Worker
   lib/pdf/            Opening, reading and writing PDFs, shared by the PDF tools
   lib/pdf/read-pdf.ts Page count and preview of a PDF, for `readFile`
   lib/image/read-image.ts Small preview of a picture, for `readFile`
+  lib/image/image-size.ts Size of a picture from its header, without opening it
   lib/file-name.ts    Makes a safe download name from what someone typed
   lib/pending-files.ts Hands a file to a tool, from the home page or another tool
   lib/disk-files.ts   Keeps large results in IndexedDB instead of memory
@@ -91,7 +94,7 @@ web/
 - Theme: `lib/theme.ts` sets `data-theme` on `<html>` before first paint and saves the choice in `localStorage`.
 - shadcn/ui: generated components use class names we don't have (`bg-background`, `rounded-xl`, `text-sm`). Restyle each one to its `DESIGN.md` section, with every state, before using it.
 - Links that look like buttons: put `buttonVariants()` from `@/components/ui/button-variants` on a `<Link>`.
-- Self-host fonts, scripts and engines. Never send file names or contents anywhere.
+- Self-host fonts, scripts and engines. Never send file names or contents anywhere. The one exception is Turnstile's script, which `lib/bot-check.ts` loads when a server tool uploads. Never load it for a browser tool.
 
 ### Tools and shared components
 
@@ -141,7 +144,7 @@ export function MergePdf() {
 <ToolSeo tool={getTool('merge-pdf')} />
 ```
 
-- Limits come from `src/config/limits.ts`: file size, files per job and pages per PDF. `ToolPage` and `FileDropzone` apply them, so tools don't check them again. Never write the numbers anywhere else. Set `maxFiles={1}` on a tool that takes one file.
+- Limits come from `src/config/limits.ts`: file size, files per job, pages per PDF and pixels per picture. `ToolPage` and `FileDropzone` apply them, so tools don't check them again. Never write the numbers anywhere else. Set `maxFiles={1}` on a tool that takes one file.
 - The page limit needs `readFile` to return `pages`, so every tool that takes PDFs must have it.
 - `process` gets the files in the order shown and returns one `File`, whose name is the download name. Return a ZIP for several outputs.
 - In `process`, stop when `signal` aborts, report only real progress, and throw `ToolError` with a message written for the person. Other errors show a general message.
@@ -178,6 +181,9 @@ export function MergePdf() {
 - A tool runs in a process of its own, which the worker starts from its own program. Don't run tools in the worker's process, and don't give them our environment.
 - Set the tool's `Engine`. A tool that starts other programs belongs in a sandbox (`office` or `ocr`), never in `GoEngine`. Its programs go in that target of `api/Dockerfile`. Never give a sandbox a network or keys, or let two workers share one.
 - Tests of real engines skip themselves where the programs aren't installed. Run them in the images: see `api/README.md`.
+- A job is reserved with `POST /jobs` before its files are sent. Put new limits in `reserve` in `create_job.go`, so nobody uploads a file that is then refused.
+- Every refusal needs a `detail` that says what happened and what to do, such as "Please wait a few minutes, then try again." Never show a status code.
+- A tool that opens a new kind of file must check it for abuse first: how much it unpacks to, how many pixels its pictures have (`pixelsOf`) and how many pages. Don't trust the sizes that the file gives. See `docs/ARCHITECTURE.md` section 9.1.
 - Storage keys must start with `job.Prefix()`. The sweep reads the time in it to delete files, so a file with another key stays for ever.
 - Only the latest attempt of a job may change it. Change jobs through `jobs.Store`, never with other Redis commands.
 - After a change in `web/src/config/limits.ts`, run `npm run export-limits` in `web/`. A test fails if you forget.

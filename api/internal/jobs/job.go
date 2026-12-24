@@ -17,13 +17,15 @@ import (
 // Status is where a job is in its life.
 type Status string
 
-// A job goes from queued to running, then to done or failed. It goes back to queued when
-// its worker stops.
+// A job is reserved before its files are sent. Then it goes from uploading to queued, running,
+// and done or failed. It goes back to queued when its worker stops.
 const (
-	Queued  Status = "queued"
-	Running Status = "running"
-	Done    Status = "done"
-	Failed  Status = "failed"
+	Reserved  Status = "reserved"
+	Uploading Status = "uploading"
+	Queued    Status = "queued"
+	Running   Status = "running"
+	Done      Status = "done"
+	Failed    Status = "failed"
 )
 
 // Root is the start of every storage key.
@@ -34,9 +36,11 @@ type Job struct {
 	ID   string
 	Tool string
 	// Queue is the engine whose workers can run the job.
-	Queue     string
-	Options   json.RawMessage
-	Files     int
+	Queue   string
+	Options json.RawMessage
+	Files   int
+	// Bytes is the size of all files together, as announced before the upload.
+	Bytes     int64
 	Status    Status
 	Progress  int
 	Failure   Failure
@@ -59,7 +63,7 @@ func New(tool string, now time.Time, ttl time.Duration) (job Job, token string) 
 	return Job{
 		ID:        hex.EncodeToString(id),
 		Tool:      tool,
-		Status:    Queued,
+		Status:    Reserved,
 		CreatedAt: now,
 		ExpiresAt: now.Add(ttl),
 		tokenHash: hashToken(token),
@@ -121,6 +125,8 @@ const (
 	CodeUnread   = "file_unreadable"
 	CodeNoText   = "no_text_found"
 	CodeHasText  = "text_already_there"
+	CodePicture  = "picture_too_large"
+	CodeUnpacked = "unpacks_too_large"
 	CodeInternal = "processing_failed"
 )
 
@@ -140,6 +146,10 @@ func (f Failure) Message(files int) string {
 		return file + " has a password. Unlock it first, then try again."
 	case CodePages:
 		return file + " has too many pages. Split it first, then try again."
+	case CodePicture:
+		return file + " has a picture with far too many pixels. Make the picture smaller, then try again."
+	case CodeUnpacked:
+		return file + " unpacks to far more than its own size, so it wasn't opened. Save it again in the program that made it, then try again."
 	case CodeVirus:
 		return file + " looks unsafe, so it wasn't opened. Your files have been deleted."
 	case CodeUnread:

@@ -5,14 +5,20 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
+	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/sankitvarmora/pdf-image-workbench/api/internal/jobs"
 )
 
 // These tools use LibreOffice. It can't report progress.
+
+// officeMaxQueue keeps the others from waiting so long that their files expire.
+const officeMaxQueue = 200
 
 // officeKind is one of the three Office programs.
 type officeKind struct {
@@ -52,6 +58,7 @@ var PDFToWord = Tool{
 	MinFiles:     1,
 	MaxFiles:     1,
 	Engine:       OfficeEngine,
+	MaxQueue:     officeMaxQueue,
 	CheckOptions: noOptions,
 	Output:       always("converted.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
 	Run: func(ctx context.Context, task Task) error {
@@ -70,8 +77,11 @@ var (
 // lockedPart holds a new Office file with a password, inside an old one.
 const lockedPart = "EncryptedPackage"
 
-// maxUnzipped stops ZIP bombs. It is far more than a real document needs.
-const maxUnzipped = 2 << 30
+// These stop ZIP bombs. They are far more than a real document needs, and a sandbox has 2 GB.
+const (
+	maxUnzipped = 600 << 20
+	maxEntries  = 20_000
+)
 
 func officeToPDF(slug string, kind officeKind) Tool {
 	return Tool{
@@ -83,10 +93,11 @@ func officeToPDF(slug string, kind officeKind) Tool {
 		MinFiles:     1,
 		MaxFiles:     1,
 		Engine:       OfficeEngine,
+		MaxQueue:     officeMaxQueue,
 		CheckOptions: noOptions,
 		Output:       always("converted.pdf", pdfType),
 		Run: func(ctx context.Context, task Task) error {
-			extension, err := kind.check(task.Inputs[0])
+			extension, err := kind.check(task.Inputs[0], task.Limits.MaxPixels())
 			if err != nil {
 				return err
 			}
@@ -100,7 +111,7 @@ func officeToPDF(slug string, kind officeKind) Tool {
 }
 
 // check looks inside the file, and returns the extension that fits it.
-func (k officeKind) check(path string) (string, error) {
+func (k officeKind) check(path string, maxPixels int64) (string, error) {
 	unreadable := jobs.Failure{Code: jobs.CodeUnread, File: 1}
 	content, err := os.ReadFile(path)
 	if err != nil {
@@ -121,18 +132,64 @@ func (k officeKind) check(path string) (string, error) {
 	if err != nil {
 		return "", unreadable
 	}
-	found, size := false, uint64(0)
-	for _, entry := range archive.File {
-		found = found || strings.HasPrefix(entry.Name, k.folder)
-		size += min(entry.UncompressedSize64, maxUnzipped)
-		if size > maxUnzipped {
-			return "", unreadable
-		}
-	}
-	if !found {
+	if !slices.ContainsFunc(archive.File, func(entry *zip.File) bool {
+		return strings.HasPrefix(entry.Name, k.folder)
+	}) {
 		return "", unreadable
 	}
-	return k.extension, nil
+	return k.extension, checkUnzipped(archive, maxPixels)
+}
+
+// checkUnzipped unpacks everything once, without keeping it. The sizes in a ZIP can lie, so
+// adding them up isn't enough. A part that is larger than it says can't be read.
+func checkUnzipped(archive *zip.Reader, maxPixels int64) error {
+	tooMuch := jobs.Failure{Code: jobs.CodeUnpacked, File: 1}
+	if len(archive.File) > maxEntries {
+		return tooMuch
+	}
+	// Most bombs are honest, and need no unpacking to find out.
+	announced := uint64(0)
+	for _, entry := range archive.File {
+		if announced += min(entry.UncompressedSize64, maxUnzipped); announced >= maxUnzipped {
+			return tooMuch
+		}
+	}
+	left := int64(maxUnzipped)
+	for _, entry := range archive.File {
+		read, pixels, err := unzip(entry, left)
+		if err != nil {
+			return fmt.Errorf("%w: %w", jobs.Failure{Code: jobs.CodeUnread, File: 1}, err)
+		}
+		left -= read
+		if pixels > maxPixels {
+			return jobs.Failure{Code: jobs.CodePicture, File: 1}
+		}
+	}
+	return nil
+}
+
+// unzip reads one part, up to `most` bytes. It also returns how many pixels a picture has.
+func unzip(entry *zip.File, most int64) (read, pixels int64, err error) {
+	reader, err := entry.Open()
+	if err != nil {
+		return 0, 0, err
+	}
+	defer reader.Close()
+	counter := &countingReader{reader: io.LimitReader(reader, most)}
+	pixels = pixelsOf(counter)
+	_, err = io.Copy(io.Discard, counter)
+	return counter.read, pixels, err
+}
+
+type countingReader struct {
+	reader io.Reader
+	read   int64
+}
+
+func (c *countingReader) Read(p []byte) (int, error) {
+	n, err := c.reader.Read(p)
+	c.read += int64(n)
+	return n, err
 }
 
 // hasPart looks for the name of a part in an old Office file, which is in UTF-16.

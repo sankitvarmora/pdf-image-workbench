@@ -25,10 +25,15 @@ type Limits struct {
 	MaxFileMB int64 `json:"maxFileMB"`
 	MaxFiles  int   `json:"maxFiles"`
 	MaxPages  int   `json:"maxPages"`
+	// MaxMegapixels is the largest single picture, on its own or inside another file.
+	MaxMegapixels int64 `json:"maxMegapixels"`
 }
 
 // MaxFileBytes is the largest single file.
 func (l Limits) MaxFileBytes() int64 { return l.MaxFileMB << 20 }
+
+// MaxPixels is the largest single picture.
+func (l Limits) MaxPixels() int64 { return l.MaxMegapixels * 1_000_000 }
 
 // Rate allows Count requests from one address in each Window.
 type Rate struct {
@@ -62,10 +67,14 @@ type Config struct {
 	AllowedOrigins []string
 	TrustedProxies []netip.Prefix
 	JobRate        Rate
+	RangeRate      Rate
 	ReadRate       Rate
 	UploadTimeout  time.Duration
 	LinkTTL        time.Duration
 	MaxQueue       int64
+	MaxRunning     int
+	// TurnstileSecret turns the bot check on.
+	TurnstileSecret string
 
 	// Worker only.
 	JobTimeout  time.Duration
@@ -93,17 +102,20 @@ func Load() (Config, error) {
 		Port:           r.text("PORT", "8080"),
 		AllowedOrigins: r.list("ALLOWED_ORIGINS", "http://localhost:3000"),
 		// Generous, because Indian mobile networks put many people behind one address.
-		JobRate:       Rate{r.number("RATE_LIMIT_JOBS", 60), r.duration("RATE_LIMIT_JOBS_WINDOW", 10*time.Minute)},
-		ReadRate:      Rate{r.number("RATE_LIMIT_READS", 600), r.duration("RATE_LIMIT_READS_WINDOW", time.Minute)},
-		UploadTimeout: r.duration("UPLOAD_TIMEOUT", 15*time.Minute),
-		LinkTTL:       r.duration("DOWNLOAD_LINK_TTL", 15*time.Minute),
-		MaxQueue:      int64(r.number("MAX_QUEUE", 500)),
-		JobTimeout:    r.duration("JOB_TIMEOUT", 2*time.Minute),
-		Concurrency:   r.number("WORKER_CONCURRENCY", 2),
-		WorkDir:       r.text("WORK_DIR", os.TempDir()),
-		ScanAddr:      r.text("CLAMD_ADDR", ""),
-		Engine:        r.text("WORKER_ENGINE", "go"),
-		Sandbox:       r.text("SANDBOX_SOCKET", ""),
+		JobRate:         Rate{r.number("RATE_LIMIT_JOBS", 60), r.duration("RATE_LIMIT_JOBS_WINDOW", 10*time.Minute)},
+		RangeRate:       Rate{r.number("RATE_LIMIT_RANGE", 300), r.duration("RATE_LIMIT_RANGE_WINDOW", 10*time.Minute)},
+		ReadRate:        Rate{r.number("RATE_LIMIT_READS", 600), r.duration("RATE_LIMIT_READS_WINDOW", time.Minute)},
+		UploadTimeout:   r.duration("UPLOAD_TIMEOUT", 15*time.Minute),
+		LinkTTL:         r.duration("DOWNLOAD_LINK_TTL", 15*time.Minute),
+		MaxQueue:        int64(r.number("MAX_QUEUE", 500)),
+		MaxRunning:      r.number("MAX_RUNNING_JOBS", 3),
+		TurnstileSecret: r.text("TURNSTILE_SECRET_KEY", ""),
+		JobTimeout:      r.duration("JOB_TIMEOUT", 2*time.Minute),
+		Concurrency:     r.number("WORKER_CONCURRENCY", 2),
+		WorkDir:         r.text("WORK_DIR", os.TempDir()),
+		ScanAddr:        r.text("CLAMD_ADDR", ""),
+		Engine:          r.text("WORKER_ENGINE", "go"),
+		Sandbox:         r.text("SANDBOX_SOCKET", ""),
 	}
 	cfg.S3.PublicEndpoint = r.text("S3_PUBLIC_ENDPOINT", cfg.S3.Endpoint)
 	for _, text := range r.list("TRUSTED_PROXIES", "") {

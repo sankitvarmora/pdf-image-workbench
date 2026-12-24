@@ -1,11 +1,16 @@
 package tools
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"fmt"
+	"image"
+	"image/jpeg"
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/pdfcpu/pdfcpu/pkg/api"
@@ -44,7 +49,7 @@ func TestMergePDF(t *testing.T) {
 			output := filepath.Join(t.TempDir(), "out")
 			last := 0
 			err := MergePDF.Run(context.Background(), Task{
-				Inputs: tt.inputs, Output: output, Limits: config.Limits{MaxPages: 5},
+				Inputs: tt.inputs, Output: output, Limits: config.Limits{MaxPages: 5, MaxMegapixels: 1},
 				Progress: func(percent int) {
 					if percent < last {
 						t.Errorf("progress went from %d to %d", last, percent)
@@ -88,6 +93,51 @@ func encrypt(t *testing.T, path, user, owner string) string {
 	return output
 }
 
+func TestPDFAbuse(t *testing.T) {
+	const page = "<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]/Resources<<>>>>"
+	const onePage = "<</Type/Pages/Count 1/Kids[3 0 R]>>"
+	jpeg := func(side int) string {
+		var picture bytes.Buffer
+		if err := jpeg.Encode(&picture, image.NewGray(image.Rect(0, 0, side, side)), nil); err != nil {
+			t.Fatal(err)
+		}
+		return picture.String()
+	}
+	picture := func(width, height int, filter, content string) string {
+		return fmt.Sprintf("<</Type/XObject/Subtype/Image/Width %d/Height %d/BitsPerComponent 8/ColorSpace/DeviceGray%s/Length %d>>stream\n%s\nendstream",
+			width, height, filter, len(content), content)
+	}
+	// Each level has the one below ten times, so 5 small objects make 100,000 pages.
+	shared := []string{"<</Type/Pages/Count 1/Kids[3 0 R]>>"}
+	for level := 3; level < 8; level++ {
+		shared = append(shared, "<</Type/Pages/Count 1/Kids["+strings.Repeat(strconv.Itoa(level+1)+" 0 R ", 10)+"]>>")
+	}
+	tests := []struct {
+		name    string
+		objects []string
+		code    string
+	}{
+		{"fine", []string{onePage, page, picture(10, 10, "", strings.Repeat("x", 100))}, ""},
+		{"more pages than it says", []string{"<</Type/Pages/Count 1/Kids[" + strings.Repeat("3 0 R ", 9) + "]>>", page}, jobs.CodePages},
+		{"shared branches", append(shared, page), jobs.CodePages},
+		{"endless pages", []string{"<</Type/Pages/Count 1/Kids[2 0 R 2 0 R]>>"}, jobs.CodePages},
+		{"huge picture", []string{onePage, page, picture(100_000, 100_000, "", "x")}, jobs.CodePicture},
+		{"huge picture that lies", []string{onePage, page, picture(1, 1, "/Filter/DCTDecode", jpeg(1100))}, jobs.CodePicture},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "x.pdf")
+			writeObjects(t, path, append([]string{"<</Type/Catalog/Pages 2 0 R>>"}, tt.objects...))
+			_, err := openPDF(context.Background(), path, 1, config.Limits{MaxPages: 5, MaxMegapixels: 1})
+			var failure jobs.Failure
+			errors.As(err, &failure)
+			if failure.Code != tt.code || (tt.code == "") != (err == nil) {
+				t.Errorf("err = %v, want %q", err, tt.code)
+			}
+		})
+	}
+}
+
 // writePDF makes a small PDF by hand.
 func writePDF(t *testing.T, dir string, pages int) string {
 	t.Helper()
@@ -98,7 +148,13 @@ func writePDF(t *testing.T, dir string, pages int) string {
 		kids += strconv.Itoa(i+3) + " 0 R "
 	}
 	objects[1] = "<</Type/Pages/Count " + strconv.Itoa(pages) + "/Kids[" + kids + "]>>"
+	path := filepath.Join(dir, strconv.Itoa(pages)+".pdf")
+	writeObjects(t, path, objects)
+	return path
+}
 
+func writeObjects(t *testing.T, path string, objects []string) {
+	t.Helper()
 	text := "%PDF-1.7\n"
 	table := "0000000000 65535 f \n"
 	for i, object := range objects {
@@ -109,9 +165,7 @@ func writePDF(t *testing.T, dir string, pages int) string {
 	size := strconv.Itoa(len(objects) + 1)
 	text += "xref\n0 " + size + "\n" + table + "trailer\n<</Size " + size + "/Root 1 0 R>>\nstartxref\n" +
 		strconv.Itoa(len(text)) + "\n%%EOF\n"
-	path := filepath.Join(dir, strconv.Itoa(pages)+".pdf")
 	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	return path
 }

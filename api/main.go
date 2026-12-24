@@ -13,6 +13,7 @@ import (
 
 	"github.com/redis/go-redis/v9"
 
+	"github.com/sankitvarmora/pdf-image-workbench/api/internal/botcheck"
 	"github.com/sankitvarmora/pdf-image-workbench/api/internal/config"
 	"github.com/sankitvarmora/pdf-image-workbench/api/internal/httpx"
 	"github.com/sankitvarmora/pdf-image-workbench/api/internal/jobs"
@@ -46,9 +47,17 @@ func run() error {
 		return err
 	}
 
+	var bots botcheck.Checker = botcheck.Off{}
+	if cfg.TurnstileSecret != "" {
+		bots = botcheck.NewTurnstile(cfg.TurnstileSecret)
+	} else {
+		slog.Warn("bot check is off, set TURNSTILE_SECRET_KEY to turn it on")
+	}
+
 	api := &httpx.Server{
 		Jobs:           jobs.NewStore(client, time.Now),
 		Storage:        files,
+		Bots:           bots,
 		Tools:          tools.All(),
 		Now:            time.Now,
 		Limits:         cfg.Limits,
@@ -56,7 +65,9 @@ func run() error {
 		LinkTTL:        cfg.LinkTTL,
 		UploadTimeout:  cfg.UploadTimeout,
 		MaxQueue:       cfg.MaxQueue,
+		MaxRunning:     cfg.MaxRunning,
 		JobRate:        cfg.JobRate,
+		RangeRate:      cfg.RangeRate,
 		ReadRate:       cfg.ReadRate,
 		AllowedOrigins: cfg.AllowedOrigins,
 		TrustedProxies: cfg.TrustedProxies,
@@ -65,7 +76,7 @@ func run() error {
 		Addr:              ":" + cfg.Port,
 		Handler:           api.Handler(),
 		ReadHeaderTimeout: 5 * time.Second,
-		// POST /jobs allows itself more time.
+		// An upload allows itself more time.
 		ReadTimeout: 30 * time.Second,
 		IdleTimeout: 2 * time.Minute,
 	}

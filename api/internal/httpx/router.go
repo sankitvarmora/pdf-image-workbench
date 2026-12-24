@@ -8,6 +8,7 @@ import (
 	"net/netip"
 	"time"
 
+	"github.com/sankitvarmora/pdf-image-workbench/api/internal/botcheck"
 	"github.com/sankitvarmora/pdf-image-workbench/api/internal/config"
 	"github.com/sankitvarmora/pdf-image-workbench/api/internal/jobs"
 	"github.com/sankitvarmora/pdf-image-workbench/api/internal/storage"
@@ -22,15 +23,21 @@ const maxUploads = 20
 type Server struct {
 	Jobs    *jobs.Store
 	Storage storage.Store
+	Bots    botcheck.Checker
 	Tools   tools.Set
 	Now     func() time.Time
 
-	Limits         config.Limits
-	FileTTL        time.Duration
-	LinkTTL        time.Duration
-	UploadTimeout  time.Duration
-	MaxQueue       int64
+	Limits        config.Limits
+	FileTTL       time.Duration
+	LinkTTL       time.Duration
+	UploadTimeout time.Duration
+	// MaxQueue is how many jobs may wait in all queues together.
+	MaxQueue int64
+	// MaxRunning is how many unfinished jobs one address may have.
+	MaxRunning int
+	// JobRate is per address, RangeRate per range of addresses.
 	JobRate        config.Rate
+	RangeRate      config.Rate
 	ReadRate       config.Rate
 	AllowedOrigins []string
 	TrustedProxies []netip.Prefix
@@ -43,10 +50,15 @@ func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", handleHealth)
 	mux.HandleFunc("GET /readyz", s.handleReady)
-	mux.Handle("POST /jobs", s.limitRate("jobs", s.JobRate, limitUploads(uploads, s.handleCreateJob)))
-	mux.Handle("GET /jobs/{id}", s.limitRate("reads", s.ReadRate, s.handleGetJob))
-	mux.Handle("GET /jobs/{id}/download", s.limitRate("reads", s.ReadRate, s.handleDownload))
-	mux.Handle("DELETE /jobs/{id}", s.limitRate("reads", s.ReadRate, s.handleDelete))
+	mux.HandleFunc("POST /jobs", s.limitRate("jobs", s.JobRate, rateKey,
+		s.limitRate("ranges", s.RangeRate, rangeKey, s.handleCreateJob)))
+	read := func(next http.HandlerFunc) http.HandlerFunc {
+		return s.limitRate("reads", s.ReadRate, rateKey, next)
+	}
+	mux.HandleFunc("POST /jobs/{id}/files", read(limitUploads(uploads, s.handleUpload)))
+	mux.HandleFunc("GET /jobs/{id}", read(s.handleGetJob))
+	mux.HandleFunc("GET /jobs/{id}/download", read(s.handleDownload))
+	mux.HandleFunc("DELETE /jobs/{id}", read(s.handleDelete))
 	return s.allowOrigins(mux)
 }
 

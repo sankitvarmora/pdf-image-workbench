@@ -1,10 +1,15 @@
+import { limits } from '../src/config/limits';
+import { checksForBots, getBotToken } from './bot-check';
 import { ToolError, type ToolJob } from './tool-job';
 
 // Runs a tool on our server: uploads the files, waits for the job, gets the result.
 // See api/README.md for the API.
 
 /** Every server tool shows this before a file is chosen, and again beside its button. */
-export const serverNotice = 'This tool uploads your file to our server. We delete it after 1 hour.';
+export const serverNotice =
+  'This tool uploads your file to our server. We delete it after 1 hour.' +
+  // The file itself never goes there.
+  (checksForBots ? ' Cloudflare checks that the upload comes from a person.' : '');
 
 /** Pass to `ToolPage` as `steps`. `work` says what the server does, such as "Converting". */
 export function serverSteps(work: string): readonly string[] {
@@ -15,6 +20,14 @@ const step = { upload: 0, wait: 1, work: 2, download: 3 };
 const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8080';
 
 const offline = "We can't reach our server. Check your connection, then try again.";
+// For answers that aren't from our API, which explains its own. A proxy in front of it has limits too.
+const explained: Record<number, string> = {
+  413: `This upload is too large. Each file can be up to ${limits.maxFileMB} MB.`,
+  429: 'Too many files came from your network in a short time. Please wait a few minutes, then try again.',
+  502: 'Our server is busy or restarting. Please wait a few minutes, then try again.',
+  503: 'Our server is busy or restarting. Please wait a few minutes, then try again.',
+  504: 'Our server is busy or restarting. Please wait a few minutes, then try again.',
+};
 const broken = 'Something went wrong on our server. Try again in a few minutes.';
 const expired =
   'This took too long, so your file was deleted from our server. Try again later, or with a smaller file.';
@@ -48,25 +61,8 @@ export async function runServerJob(
   { signal, onProgress }: ToolJob,
 ): Promise<Blob> {
   signal.throwIfAborted();
-  // The server reads the fields in this order.
-  const form = new FormData();
-  form.append('tool', tool);
-  form.append('options', JSON.stringify(options));
-  // Without its real name, which the server has no use for.
-  files.forEach((file, index) => form.append('files', file, `file-${index + 1}`));
-
   onProgress({ step: step.upload, action: 'Uploading', percent: 0 });
-  const uploaded = await send({
-    method: 'POST',
-    url: `${apiUrl}/jobs`,
-    body: form,
-    signal,
-    onUpload: (percent) =>
-      onProgress(
-        percent < 100 ? { percent } : { step: step.wait, action: 'Waiting', percent: undefined },
-      ),
-  });
-  const job = await readJson<CreatedJob>(uploaded);
+  const job = await reserve(tool, options, files, signal);
 
   const cancel = () => deleteJob(job);
   // Closing the tab doesn't abort the signal. `persisted` means the page may come back.
@@ -76,8 +72,23 @@ export async function runServerJob(
   signal.addEventListener('abort', cancel, { once: true });
   globalThis.addEventListener?.('pagehide', leave);
   try {
-    if (signal.aborted) cancel();
-    signal.throwIfAborted();
+    const form = new FormData();
+    // Without its real name, which the server has no use for.
+    files.forEach((file, index) => form.append('files', file, `file-${index + 1}`));
+    const uploaded = await send({
+      method: 'POST',
+      url: `${apiUrl}/jobs/${job.id}/files`,
+      token: job.token,
+      body: form,
+      signal,
+      onUpload: (percent) =>
+        onProgress(
+          percent < 100 ? { percent } : { step: step.wait, action: 'Waiting', percent: undefined },
+        ),
+    });
+    if (uploaded.status !== 202) {
+      throw await problemOf(new Response(uploaded.body, { status: uploaded.status }));
+    }
 
     await waitUntilDone(job, signal, ({ status, progress }) =>
       onProgress(
@@ -107,6 +118,36 @@ export async function runServerJob(
     signal.removeEventListener('abort', cancel);
     globalThis.removeEventListener?.('pagehide', leave);
   }
+}
+
+/** Asks for a place first, so a limit shows before anything is uploaded. */
+async function reserve(
+  tool: string,
+  options: object,
+  files: readonly File[],
+  signal: AbortSignal,
+): Promise<CreatedJob> {
+  const botToken = await getBotToken(signal);
+  const body = JSON.stringify({ tool, options, files: files.map((file) => file.size), botToken });
+  let response: Response;
+  try {
+    // Not stopped by `signal`: the server could then keep a place that nobody can give back.
+    response = await fetch(`${apiUrl}/jobs`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body,
+    });
+  } catch {
+    signal.throwIfAborted();
+    throw new ToolError(offline);
+  }
+  if (!response.ok) throw await problemOf(response);
+  const job = (await response.json()) as CreatedJob;
+  if (signal.aborted) {
+    deleteJob(job);
+    signal.throwIfAborted();
+  }
+  return job;
 }
 
 /** Asks for the status until the job is done. Throws when it fails. */
@@ -167,11 +208,6 @@ function deleteJob({ id, token }: CreatedJob) {
   }).catch(() => {});
 }
 
-async function readJson<Body>({ status, body }: { status: number; body: Blob }): Promise<Body> {
-  if (status >= 200 && status < 300) return JSON.parse(await body.text()) as Body;
-  throw await problemOf(new Response(body, { status }));
-}
-
 /** The API explains its errors in `detail`, in words for the person. */
 async function problemOf(response: Response): Promise<ToolError> {
   try {
@@ -180,13 +216,14 @@ async function problemOf(response: Response): Promise<ToolError> {
   } catch {
     // Not from our API, such as an error page of a proxy.
   }
-  return new ToolError(broken);
+  return new ToolError(explained[response.status] ?? broken);
 }
 
 /** XMLHttpRequest, because `fetch` can't tell how much of an upload is done. */
 function send({
   method,
   url,
+  token,
   body,
   signal,
   onUpload,
@@ -194,6 +231,7 @@ function send({
 }: {
   method: string;
   url: string;
+  token?: string;
   body?: FormData;
   signal: AbortSignal;
   onUpload?: (percent: number) => void;
@@ -209,6 +247,7 @@ function send({
       if (event.lengthComputable && event.total > 0) callback((event.loaded / event.total) * 100);
     };
     request.open(method, url);
+    if (token) request.setRequestHeader('Authorization', `Bearer ${token}`);
     request.responseType = 'blob';
     if (onUpload) request.upload.onprogress = report(onUpload);
     if (onDownload) request.onprogress = report(onDownload);

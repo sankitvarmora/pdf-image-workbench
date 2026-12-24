@@ -9,6 +9,7 @@ import {
   type PDFContext,
 } from 'pdf-lib';
 import { asArray, asNumber, isName } from '@/lib/pdf/pdf-objects';
+import { maxPixels } from '@/src/config/limits';
 import { readJpeg } from './jpeg';
 import type { Size } from './picture-sizes';
 
@@ -44,7 +45,6 @@ export interface Picture {
 
 /** Not worth the loss of quality below this. */
 const smallestBytes = 2048;
-const mostPixels = 100_000_000;
 /** A new picture must be at least this much smaller, or the old one stays. */
 const worthwhile = 0.95;
 
@@ -81,7 +81,7 @@ function readPicture(ref: PDFRef, stream: PDFRawStream): Picture | undefined {
   const isPlain =
     width >= 1 &&
     height >= 1 &&
-    width * height <= mostPixels &&
+    width * height <= maxPixels &&
     asNumber(context, dict.get(key('BitsPerComponent'))) === 8 &&
     !dict.has(key('Decode')) &&
     // A list here makes one color see-through, and JPEG changes colors slightly.
