@@ -4,6 +4,7 @@ import { ToolPage, type ToolOptionsProps } from '@/components/tool-page/tool-pag
 import { Input } from '@/components/ui/input';
 import { Toggle } from '@/components/ui/toggle';
 import { formatBytes } from '@/lib/format';
+import { readImage } from '@/lib/image/read-image';
 import { ToolError, type ToolJob } from '@/lib/tool-job';
 import { getTool } from '@/lib/tools';
 
@@ -21,9 +22,9 @@ export function DummyTool() {
   return (
     <ToolPage
       tool={getTool('compress-pdf')}
-      accept=".pdf,application/pdf"
-      acceptLabel="PDF"
-      fileNoun="PDFs"
+      accept=".pdf,application/pdf,.jpg,.jpeg,.png,image/jpeg,image/png"
+      acceptLabel="PDF, JPG or PNG"
+      fileNoun="files"
       reorderable
       readFile={readFile}
       Options={DummyOptionsFields}
@@ -75,6 +76,7 @@ async function returnFirstFile(files: File[], options: DummyOptions, job: ToolJo
 
 /** Counts pages well enough for simple PDFs. Real tools use lib/pdf/read-pdf.ts. */
 async function readFile(file: File) {
+  if (file.type.startsWith('image/')) return readImage(file);
   const text = await file.text();
   if (!text.startsWith('%PDF-')) throw new Error('Not a PDF');
   return { pages: text.match(/\/Type\s*\/Page\b/g)?.length };

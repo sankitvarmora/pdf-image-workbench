@@ -33,9 +33,16 @@ export interface SourcePdf {
   destinations: Map<string, PDFObject>;
 }
 
+/** pdf-lib copies every picture and font out of the file. This shares the memory instead. */
+class SharedBytes extends Uint8Array<ArrayBuffer> {
+  override slice(start?: number, end?: number) {
+    return this.subarray(start, end);
+  }
+}
+
 /** Throws if the file is damaged or encrypted. */
 export async function openPdf(bytes: ArrayBuffer): Promise<SourcePdf> {
-  const { context, catalog } = await PDFDocument.load(bytes, {
+  const { context, catalog } = await PDFDocument.load(new SharedBytes(bytes), {
     updateMetadata: false,
     parseSpeed: ParseSpeeds.Fastest,
   });

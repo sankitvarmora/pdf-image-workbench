@@ -1,4 +1,4 @@
-// Copies the PDF.js worker, fonts and decoders to public/pdfjs/, so the site serves them
+// Copies the PDF.js workers, fonts and decoders to public/pdfjs/, so the site serves them
 // itself. Runs before `npm run dev` and `npm run build`. The version is in the path, so
 // browsers never mix files from two versions.
 import { cp, rm } from 'node:fs/promises';
@@ -14,7 +14,9 @@ const versioned = join(target, require(manifest).version);
 
 await rm(target, { recursive: true, force: true });
 await Promise.all([
-  cp(join(source, 'legacy/build/pdf.worker.min.mjs'), join(versioned, 'pdf.worker.min.mjs')),
+  ...['pdf.worker.min.mjs', 'pdf.renderer.min.mjs'].map((name) =>
+    cp(join(source, 'legacy/build', name), join(versioned, name)),
+  ),
   ...['LICENSE', 'cmaps', 'standard_fonts', 'wasm', 'iccs'].map((name) =>
     cp(join(source, name), join(versioned, name), { recursive: true }),
   ),

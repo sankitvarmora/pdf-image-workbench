@@ -17,6 +17,8 @@ function loadEngine() {
     // Put there by scripts/copy-pdfjs.mjs.
     const assets = `/pdfjs/${pdfjs.version}/`;
     pdfjs.GlobalWorkerOptions.workerSrc = `${assets}pdf.worker.min.mjs`;
+    // Draws in a worker too, where the browser can. It frees its memory after each file.
+    pdfjs.GlobalWorkerOptions.rendererSrc = `${assets}pdf.renderer.min.mjs`;
     return {
       pdfjs,
       worker: new pdfjs.PDFWorker({ verbosity: pdfjs.VerbosityLevel.ERRORS }),

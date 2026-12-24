@@ -6,7 +6,4 @@ export interface MergeInput {
   settings: MergeSettings;
 }
 
-handleJob(
-  ({ files, settings }: MergeInput, onProgress) => mergeFiles(files, settings, onProgress),
-  (bytes) => [bytes.buffer],
-);
+handleJob(({ files, settings }: MergeInput, onProgress) => mergeFiles(files, settings, onProgress));

@@ -51,6 +51,7 @@ web/
   lib/tool-job.ts     Types for a tool's process function, and ToolError
   lib/worker-job.ts   Runs a tool's work in a Web Worker
   lib/pdf/read-pdf.ts Page count and preview of a PDF, for `readFile`
+  lib/image/read-image.ts Small preview of a picture, for `readFile`
   lib/file-name.ts    Makes a safe download name from what someone typed
   lib/pending-files.ts Hands a file to a tool, from the home page or another tool
   lib/disk-files.ts   Keeps large results in IndexedDB instead of memory
@@ -145,6 +146,9 @@ export function MergePdf() {
 - Run heavy work in a Web Worker: `runWorker` in the tool, `handleJob` in `features/<tool>/<name>.worker.ts`. Cancel stops the worker. A `ToolError` thrown in the worker reaches the page with its message.
 - Keep the work itself in a file with no browser code, such as `features/merge-pdf/merge.ts`, so Vitest can test it.
 - Every tool that takes PDFs uses `readPdf` as its `readFile`. It turns away files with a password (even one that only blocks editing) and damaged files, and reads one file at a time.
+- Every tool that takes images uses `readImage` as its `readFile`. Never put a full-size picture in an `<img>`: twenty 12 MP photos take over 600 MB.
+- Return file contents from a worker as a `Blob`, never as a buffer. Receiving a large buffer freezes the page.
+- Handle input files one at a time, and let each one go before the next. `PdfWriter` in `features/merge-pdf/` writes a PDF in pieces, so use it in place of pdf-lib's `save`.
 - PDF.js draws and reads, pdf-lib writes. Use PDF.js's legacy build, for older phones. PDF.js files are served from `/pdfjs/<version>/`, never from a CDN.
 - Don't use pdf-lib's `copyPages` or its error classes with `instanceof`. `copyPages` breaks links between pages, and `instanceof` never matches. `PageCopier` in `features/merge-pdf/` copies pages properly. Move it to `lib/pdf/` when a second tool needs it.
 - In a merged file, attachments, accessibility tags and signatures' validity are lost.

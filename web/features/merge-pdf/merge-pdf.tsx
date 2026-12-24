@@ -89,10 +89,10 @@ function outputName({ name }: MergeOptions) {
 }
 
 async function mergeInWorker(files: File[], options: MergeOptions, job: ToolJob): Promise<File> {
-  const bytes = await runWorker<MergeInput, Uint8Array<ArrayBuffer>>(
+  const merged = await runWorker<MergeInput, Blob>(
     new Worker(new URL('./merge.worker.ts', import.meta.url), { type: 'module' }),
     { files, settings: options },
     job,
   );
-  return new File([bytes], outputName(options), { type: 'application/pdf' });
+  return new File([merged], outputName(options), { type: 'application/pdf' });
 }

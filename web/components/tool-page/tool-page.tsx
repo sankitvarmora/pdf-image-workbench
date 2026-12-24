@@ -36,7 +36,7 @@ export interface ToolOptionsProps<Options> {
 
 export interface FileInfo {
   pages?: number;
-  /** A small picture of the first page. Image files get a preview without this. */
+  /** A small picture of the first page, or of the image. Never the full-size image. */
   preview?: Blob;
 }
 

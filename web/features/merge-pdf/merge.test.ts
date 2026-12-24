@@ -30,8 +30,8 @@ async function makePdf(
 }
 
 async function merge(files: File[], change: Partial<MergeSettings> = {}) {
-  const bytes = await mergeFiles(files, { ...settings, ...change }, () => {});
-  return PDFDocument.load(bytes, { updateMetadata: false });
+  const merged = await mergeFiles(files, { ...settings, ...change }, () => {});
+  return PDFDocument.load(await merged.arrayBuffer(), { updateMetadata: false });
 }
 
 function get(dict: PDFDict | undefined, key: string): PDFObject | undefined {
@@ -98,8 +98,8 @@ describe('mergeFiles', () => {
       ]),
     ];
     const steps: number[] = [];
-    const bytes = await mergeFiles(files, settings, ({ percent }) => steps.push(percent ?? -1));
-    const document = await PDFDocument.load(bytes);
+    const merged = await mergeFiles(files, settings, ({ percent }) => steps.push(percent ?? -1));
+    const document = await PDFDocument.load(await merged.arrayBuffer());
     expect(document.getPages().map((page) => page.getWidth())).toEqual([100, 300, 500]);
     expect(steps).toEqual([...steps.slice(0, 3)].sort((a, b) => a - b).concat(-1));
   });

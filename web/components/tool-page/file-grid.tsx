@@ -19,7 +19,7 @@ import {
   useSortable,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { FileText } from 'lucide-react';
+import { FileText, Image as ImageIcon } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { FileThumbnail, FileThumbnailSlot } from '@/components/file-thumbnail';
 import { countPages, formatBytes } from '@/lib/format';
@@ -193,22 +193,23 @@ function Thumbnail({
 }) {
   const { file, status, pages } = item;
   const size = formatBytes(file.size);
-  const preview = item.preview ?? (file.type.startsWith('image/') ? file : undefined);
+  const isImage = file.type.startsWith('image/');
+  const PlainIcon = isImage ? ImageIcon : FileText;
   return (
     <FileThumbnail
       name={file.name}
       details={pages === undefined ? size : `${countPages(pages)}, ${size}`}
       state={dragging ? 'dragging' : status === 'ready' ? 'default' : status}
       errorLabel={item.error}
-      kind={file.type.startsWith('image/') ? 'image' : 'pdf'}
+      kind={isImage ? 'image' : 'pdf'}
       position={position}
       onRemove={onRemove}
       handleProps={handleProps}
     >
-      {preview ? (
-        <PreviewImage blob={preview} />
+      {item.preview ? (
+        <PreviewImage blob={item.preview} />
       ) : (
-        <FileText aria-hidden="true" className="size-13 stroke-[1.25] text-ink-muted" />
+        <PlainIcon aria-hidden="true" className="size-13 stroke-[1.25] text-ink-muted" />
       )}
     </FileThumbnail>
   );

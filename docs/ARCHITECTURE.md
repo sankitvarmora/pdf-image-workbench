@@ -525,7 +525,7 @@ CREATE TABLE audit_log (
 
 ### 8.1 Local tools (🖥️)
 
-Nothing is stored server-side. In the browser: files live in worker memory as `ArrayBuffer`s. Object URLs are revoked after download or "Start over".
+Nothing is stored server-side. In the browser: a worker reads one file at a time into memory and writes the result in pieces, as Blobs. Object URLs are revoked after download or "Start over".
 
 The next tool gets the finished file from memory, so nothing is uploaded or added again. A result over 20 MB moves to IndexedDB on the person's device, so it doesn't fill the memory. It is deleted on "Start over" or when the tab closes. If the browser is stopped before that, the next visit to any tool deletes it. See `web/lib/disk-files.ts`.
 

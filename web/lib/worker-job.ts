@@ -35,19 +35,19 @@ export function runWorker<Input, Output>(
   }).finally(() => worker.terminate());
 }
 
-/** Answers `runWorker`. Call it once, at the top level of a worker file. */
+/**
+ * Answers `runWorker`. Call it once, at the top level of a worker file. Return a Blob for
+ * file contents: the page freezes while it receives a large buffer, but not a Blob.
+ */
 export function handleJob<Input, Output>(
   work: (input: Input, onProgress: ToolJob['onProgress']) => Promise<Output>,
-  /** Large buffers in the result, which are moved instead of copied. */
-  transfer: (output: Output) => Transferable[] = () => [],
 ) {
-  const send = (message: Message<Output>, moved: Transferable[] = []) =>
-    self.postMessage(message, { transfer: moved });
+  const send = (message: Message<Output>) => self.postMessage(message);
 
   self.onmessage = async ({ data }: MessageEvent<Input>) => {
     try {
       const output = await work(data, (progress) => send({ type: 'progress', progress }));
-      send({ type: 'done', output }, transfer(output));
+      send({ type: 'done', output });
     } catch (error) {
       send({ type: 'error', message: error instanceof ToolError ? error.message : undefined });
     }

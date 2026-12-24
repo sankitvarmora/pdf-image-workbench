@@ -7,6 +7,7 @@ import { LayerMerger } from './layers';
 import { PageCopier } from './page-copier';
 import { addNumberFont, addPageNumber } from './page-numbers';
 import { resizePage } from './page-size';
+import { PdfWriter } from './pdf-writer';
 import { openPdf } from './source-pdf';
 
 export interface MergeSettings {
@@ -23,7 +24,7 @@ export async function mergeFiles(
   files: readonly File[],
   settings: MergeSettings,
   onProgress: (progress: ToolProgress) => void,
-): Promise<Uint8Array> {
+): Promise<Blob> {
   const output = await PDFDocument.create({ updateMetadata: false });
   output.setProducer(siteName);
   output.setCreationDate(new Date());
@@ -33,6 +34,8 @@ export async function mergeFiles(
   const forms = new FormMerger(context);
   const layers = new LayerMerger(context);
   const numberFont = settings.addPageNumbers ? addNumberFont(context) : undefined;
+
+  const writer = new PdfWriter(context);
 
   // Pages go straight into the page tree. pdf-lib's addPage gets slow after thousands.
   const pageTree = catalog.Pages();
@@ -52,6 +55,7 @@ export async function mergeFiles(
       if (numberFont) addPageNumber(dict, pageList.size(), numberFont);
       if (pageTreeRef) dict.set(PDFName.of('Parent'), pageTreeRef);
     }
+    writer.flushStreams();
   }
 
   const totalSize = files.reduce((sum, file) => sum + file.size, 0);
@@ -75,11 +79,7 @@ export async function mergeFiles(
     writeBookmarks(context, catalog, bookmarks);
     forms.write(catalog);
     layers.write(catalog);
-    return await output.save({
-      addDefaultPage: false,
-      updateFieldAppearances: false,
-      objectsPerTick: Infinity,
-    });
+    return writer.finish();
   } catch (error) {
     if (!isOutOfMemory(error)) throw error;
     throw new ToolError(
