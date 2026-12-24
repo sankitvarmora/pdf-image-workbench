@@ -35,6 +35,9 @@ export type CategoryId = 'pdf' | 'image' | 'convert' | 'ai';
 /** `planned` tools show a "not ready yet" page. Change to `live` when the tool ships. */
 export type ToolStatus = 'planned' | 'live';
 
+/** Kinds of file a person can add. HEIC is apart because few tools can read it. */
+export type FileKind = 'pdf' | 'image' | 'heic';
+
 export interface Category {
   id: CategoryId;
   name: string;
@@ -53,6 +56,8 @@ export interface Tool {
   description: string;
   /** One sentence for the top of the tool's page. Falls back to `description`. */
   intro?: string;
+  /** What the tool opens. Used to suggest tools for a file. */
+  accepts: readonly FileKind[];
   status: ToolStatus;
 }
 
@@ -93,6 +98,7 @@ export const tools: readonly Tool[] = [
     slug: 'merge-pdf',
     icon: Combine,
     category: 'pdf',
+    accepts: ['pdf'],
     description: 'Join several PDFs into one',
     intro: 'Join several PDFs into one file, in the order you want.',
     status: 'planned',
@@ -102,6 +108,7 @@ export const tools: readonly Tool[] = [
     slug: 'split-pdf',
     icon: Scissors,
     category: 'pdf',
+    accepts: ['pdf'],
     description: 'Pull pages into separate files',
     status: 'planned',
   },
@@ -110,6 +117,7 @@ export const tools: readonly Tool[] = [
     slug: 'compress-pdf',
     icon: Minimize2,
     category: 'pdf',
+    accepts: ['pdf'],
     description: 'Make a PDF smaller to send',
     status: 'planned',
   },
@@ -118,6 +126,7 @@ export const tools: readonly Tool[] = [
     slug: 'sign-pdf',
     icon: Signature,
     category: 'pdf',
+    accepts: ['pdf'],
     description: 'Add your signature to a page',
     status: 'planned',
   },
@@ -126,6 +135,7 @@ export const tools: readonly Tool[] = [
     slug: 'protect-pdf',
     icon: Lock,
     category: 'pdf',
+    accepts: ['pdf'],
     description: 'Lock a PDF with a password',
     status: 'planned',
   },
@@ -134,6 +144,7 @@ export const tools: readonly Tool[] = [
     slug: 'edit-pdf',
     icon: Pencil,
     category: 'pdf',
+    accepts: ['pdf'],
     description: 'Add text, marks and pictures',
     status: 'planned',
   },
@@ -142,6 +153,7 @@ export const tools: readonly Tool[] = [
     slug: 'organize-pdf',
     icon: LayoutGrid,
     category: 'pdf',
+    accepts: ['pdf'],
     description: 'Reorder, rotate or delete pages',
     status: 'planned',
   },
@@ -150,6 +162,7 @@ export const tools: readonly Tool[] = [
     slug: 'crop-image',
     icon: Crop,
     category: 'image',
+    accepts: ['image'],
     description: 'Trim the edges of a picture',
     status: 'planned',
   },
@@ -158,6 +171,7 @@ export const tools: readonly Tool[] = [
     slug: 'resize-image',
     icon: Scaling,
     category: 'image',
+    accepts: ['image'],
     description: 'Set an exact width and height',
     status: 'planned',
   },
@@ -166,6 +180,7 @@ export const tools: readonly Tool[] = [
     slug: 'compress-image',
     icon: Minimize2,
     category: 'image',
+    accepts: ['image'],
     description: 'Make a picture smaller to send',
     status: 'planned',
   },
@@ -174,6 +189,7 @@ export const tools: readonly Tool[] = [
     slug: 'rotate-image',
     icon: RotateCw,
     category: 'image',
+    accepts: ['image'],
     description: 'Turn a picture the right way up',
     status: 'planned',
   },
@@ -182,6 +198,7 @@ export const tools: readonly Tool[] = [
     slug: 'add-watermark',
     icon: Stamp,
     category: 'image',
+    accepts: ['image'],
     description: 'Put your name on a picture',
     status: 'planned',
   },
@@ -190,6 +207,7 @@ export const tools: readonly Tool[] = [
     slug: 'edit-image',
     icon: Image,
     category: 'image',
+    accepts: ['image'],
     description: 'Crop, filter and adjust a photo',
     status: 'planned',
   },
@@ -198,6 +216,7 @@ export const tools: readonly Tool[] = [
     slug: 'pdf-to-word',
     icon: FileType,
     category: 'convert',
+    accepts: ['pdf'],
     description: 'Turn a PDF into an editable file',
     status: 'planned',
   },
@@ -206,6 +225,7 @@ export const tools: readonly Tool[] = [
     slug: 'pdf-to-jpg',
     icon: FileImage,
     category: 'convert',
+    accepts: ['pdf'],
     description: 'Save each page as a picture',
     status: 'planned',
   },
@@ -214,6 +234,7 @@ export const tools: readonly Tool[] = [
     slug: 'jpg-to-pdf',
     icon: Images,
     category: 'convert',
+    accepts: ['image'],
     description: 'Put your pictures in one PDF',
     status: 'planned',
   },
@@ -222,6 +243,7 @@ export const tools: readonly Tool[] = [
     slug: 'heic-to-jpg',
     icon: ImageDown,
     category: 'convert',
+    accepts: ['heic'],
     description: 'Open iPhone photos anywhere',
     status: 'planned',
   },
@@ -230,6 +252,7 @@ export const tools: readonly Tool[] = [
     slug: 'html-to-pdf',
     icon: FileCode,
     category: 'convert',
+    accepts: [],
     description: 'Save a web page as a PDF',
     status: 'planned',
   },
@@ -238,6 +261,7 @@ export const tools: readonly Tool[] = [
     slug: 'extract-text',
     icon: ScanText,
     category: 'ai',
+    accepts: ['pdf', 'image'],
     description: 'Copy the words out of a scan',
     status: 'planned',
   },
@@ -246,6 +270,7 @@ export const tools: readonly Tool[] = [
     slug: 'summarize-pdf',
     icon: ListCollapse,
     category: 'ai',
+    accepts: ['pdf'],
     description: 'Get the main points quickly',
     status: 'planned',
   },
@@ -254,6 +279,7 @@ export const tools: readonly Tool[] = [
     slug: 'remove-background',
     icon: Eraser,
     category: 'ai',
+    accepts: ['image'],
     description: 'Cut out the main subject',
     status: 'planned',
   },
@@ -262,6 +288,7 @@ export const tools: readonly Tool[] = [
     slug: 'translate-pdf',
     icon: Languages,
     category: 'ai',
+    accepts: ['pdf'],
     description: 'Read a PDF in your language',
     status: 'planned',
   },
@@ -270,15 +297,35 @@ export const tools: readonly Tool[] = [
     slug: 'upscale-image',
     icon: WandSparkles,
     category: 'ai',
+    accepts: ['image'],
     description: 'Make a small picture larger',
     status: 'planned',
   },
+];
+
+/** The row at the top of the home page, in order. */
+const popularSlugs: readonly string[] = [
+  'merge-pdf',
+  'compress-pdf',
+  'pdf-to-word',
+  'jpg-to-pdf',
+  'heic-to-jpg',
+  'extract-text',
 ];
 
 export function getTool(slug: string): Tool {
   const tool = tools.find((item) => item.slug === slug);
   if (!tool) throw new Error(`No tool has the slug "${slug}"`);
   return tool;
+}
+
+export const popularTools: readonly Tool[] = popularSlugs.map(getTool);
+
+/** Tools that open this kind of file, popular ones first. */
+export function toolsForFile(kind: FileKind): readonly Tool[] {
+  const matches = tools.filter((tool) => tool.accepts.includes(kind));
+  const isPopular = (tool: Tool) => popularSlugs.includes(tool.slug);
+  return [...matches.filter(isPopular), ...matches.filter((tool) => !isPopular(tool))];
 }
 
 /** Text for the top of the tool's page and its meta description. */

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { ChooseFileLink } from '@/components/layout/choose-file-link';
 import { MobileMenu } from '@/components/layout/mobile-menu';
 import { ToolsMenu } from '@/components/layout/tools-menu';
 import { Logo } from '@/components/logo';
@@ -31,18 +32,15 @@ export function SiteHeader() {
           <Link href="/login" className={smallButton}>
             Sign in
           </Link>
-          {/* Goes to the tools list until the home page has a drop zone. Hidden on tool pages,
-              which have their own. */}
-          <Link
-            href="/tools"
+          {/* Hidden on tool pages, which have their own drop zone. Next.js keeps a page you left
+              in the document with `display: none`, so that one must not count. */}
+          <ChooseFileLink
             className={buttonVariants({
               variant: 'secondary',
               size: 'sm',
-              className: 'group-has-data-tool-page/body:hidden',
+              className: 'group-has-[[data-tool-page]:not([style*=none])]/body:hidden',
             })}
-          >
-            Choose a file
-          </Link>
+          />
         </div>
         <div className="ml-auto lg:hidden">
           <MobileMenu />

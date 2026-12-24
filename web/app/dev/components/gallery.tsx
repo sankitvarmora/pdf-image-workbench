@@ -8,6 +8,8 @@ import {
   FileThumbnailSlot,
   type FileThumbnailState,
 } from '@/components/file-thumbnail';
+import { HomeDropzone } from '@/components/home/home-dropzone';
+import { ToolSearch } from '@/components/home/tool-search';
 import { OptionsPanel } from '@/components/options-panel';
 import { ProgressState } from '@/components/progress-state';
 import { ToolCard, type ToolCardState } from '@/components/tool-card';
@@ -64,6 +66,15 @@ export function Gallery() {
             message: 'Export it as a PDF, then add it again.',
           }}
         />
+      </Group>
+
+      <Group title="Home page: HomeDropzone and ToolSearch" columns="lg:grid-cols-2">
+        <div className="min-w-0 bg-primary p-5">
+          <HomeDropzone />
+        </div>
+        <div className="min-w-0 bg-primary p-5 text-on-primary">
+          <ToolSearch />
+        </div>
       </Group>
 
       <Group title="FileThumbnail" columns="min-[360px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-6">

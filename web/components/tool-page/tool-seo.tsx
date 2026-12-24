@@ -1,4 +1,4 @@
-import { Minus, Plus } from 'lucide-react';
+import { Faq } from '@/components/faq';
 import { categoryClasses } from '@/lib/category-classes';
 import { toolContent } from '@/lib/tool-content';
 import type { Tool } from '@/lib/tools';
@@ -44,32 +44,7 @@ export function ToolSeo({ tool }: { tool: Tool }) {
         </div>
       </section>
 
-      <section aria-labelledby="faq" className="bg-surface">
-        <div className="mx-auto grid max-w-page gap-8 px-5 py-16 md:px-8 lg:grid-cols-[5fr_8fr] lg:px-16 lg:py-24">
-          <h2 id="faq" className="text-h3 md:text-h2">
-            {faq.title}
-          </h2>
-          <div className="border-t border-control">
-            {faq.items.map((item, index) => (
-              <details
-                key={item.question}
-                open={index === 0}
-                className="group border-b border-control"
-              >
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-6 font-semibold [&::-webkit-details-marker]:hidden">
-                  {item.question}
-                  <Plus aria-hidden="true" className="size-6 text-primary group-open:hidden" />
-                  <Minus
-                    aria-hidden="true"
-                    className="hidden size-6 text-primary group-open:block"
-                  />
-                </summary>
-                <p className="max-w-2xl pb-6 text-body-lg text-ink-muted">{item.answer}</p>
-              </details>
-            ))}
-          </div>
-        </div>
-      </section>
+      <Faq title={faq.title} items={faq.items} />
 
       <script
         type="application/ld+json"

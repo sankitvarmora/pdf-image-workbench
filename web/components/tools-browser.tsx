@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useRef, useState, type KeyboardEvent } from 'react';
+import { useId, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
 import { ToolCard } from '@/components/tool-card';
 import { Input } from '@/components/ui/input';
 import { categoryClasses } from '@/lib/category-classes';
@@ -18,19 +18,37 @@ type TabId = 'all' | CategoryId;
 
 const tabs: readonly { id: TabId; name: string }[] = [{ id: 'all', name: 'All' }, ...categories];
 
+// Matches Tailwind's `sm`, where the grid becomes a list.
+const phoneQuery = '(width < 40rem)';
+
+function subscribeToPhone(onChange: () => void) {
+  const media = window.matchMedia(phoneQuery);
+  media.addEventListener('change', onChange);
+  return () => media.removeEventListener('change', onChange);
+}
+
 /** Tabs and the tools grid, with an optional search field. */
 export function ToolsBrowser({
   search = false,
   initialQuery = '',
   initialCategory = 'all',
+  phoneCategory = initialCategory,
 }: {
   search?: boolean;
   initialQuery?: string;
   initialCategory?: TabId;
+  /** The tab open at first on phones, where the full list is long. */
+  phoneCategory?: TabId;
 }) {
   const id = useId();
   const [query, setQuery] = useState(initialQuery);
-  const [active, setActive] = useState<TabId>(initialCategory);
+  const [chosen, setChosen] = useState<TabId>();
+  const isPhone = useSyncExternalStore(
+    subscribeToPhone,
+    () => window.matchMedia(phoneQuery).matches,
+    () => false,
+  );
+  const active = chosen ?? (isPhone ? phoneCategory : initialCategory);
   const tabRefs = useRef(new Map<TabId, HTMLButtonElement>());
 
   const matches = searchTools(query);
@@ -50,7 +68,7 @@ export function ToolsBrowser({
     }[event.key];
     if (next === undefined) return;
     event.preventDefault();
-    setActive(tabs[next].id);
+    setChosen(tabs[next].id);
     tabRefs.current.get(tabs[next].id)?.focus();
   }
 
@@ -94,7 +112,7 @@ export function ToolsBrowser({
                 aria-selected={selected}
                 aria-controls={`${id}-panel`}
                 tabIndex={selected ? 0 : -1}
-                onClick={() => setActive(tab.id)}
+                onClick={() => setChosen(tab.id)}
                 className={cn(
                   '-mb-px h-12 cursor-pointer border-b-3 px-3.5 font-semibold transition-colors duration-120 sm:px-5',
                   selected

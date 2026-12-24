@@ -3,6 +3,7 @@
 import { ChevronDown, Menu, X } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { ChooseFileLink } from '@/components/layout/choose-file-link';
 import { Logo } from '@/components/logo';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { Button } from '@/components/ui/button';
@@ -139,9 +140,7 @@ export function MobileMenu() {
           >
             Sign in
           </Link>
-          <Link href="/tools" onClick={close} className={buttonVariants({ className: 'px-3' })}>
-            Choose a file
-          </Link>
+          <ChooseFileLink onClick={close} className={buttonVariants({ className: 'px-3' })} />
         </div>
       </dialog>
     </div>

@@ -24,6 +24,12 @@ interface FileDropzoneProps {
   onFiles: (files: File[]) => void;
   multiple?: boolean;
   title?: string;
+  /** The line under the title. Defaults to the accepted types. */
+  help?: string;
+  /** More under the button, such as sample files. Shown only while empty. */
+  footer?: ReactNode;
+  /** `lg` is for the home page. */
+  size?: 'md' | 'lg';
   buttonLabel?: string;
   /** Turns the drop zone off and says why. */
   disabledReason?: string;
@@ -44,6 +50,9 @@ export function FileDropzone({
   onFiles,
   multiple = true,
   title = 'Drop PDFs or images here',
+  help = acceptLabel,
+  footer,
+  size = 'md',
   buttonLabel = multiple ? 'Choose files' : 'Choose a file',
   disabledReason,
   adding = [],
@@ -60,6 +69,7 @@ export function FileDropzone({
   const [dragCount, setDragCount] = useState(initialDragCount);
   const [ownError, setOwnError] = useState<FileProblem>();
 
+  const large = size === 'lg';
   const disabled = disabledReason !== undefined;
   const busy = adding.length > 0;
   const canAdd = !disabled && !busy;
@@ -70,7 +80,7 @@ export function FileDropzone({
     if (!multiple && files.length > 1) {
       setOwnError({
         title: `${countFiles(files.length)} can't be added together`,
-        message: 'This tool works on one file at a time. Choose one file.',
+        message: 'Add one file at a time.',
       });
       return;
     }
@@ -191,12 +201,19 @@ export function FileDropzone({
           titleId={titleId}
           icon={<FileUp className="text-primary" />}
           title={title}
-          help={acceptLabel}
+          help={help}
+          large={large}
         />
         <Button size="lg" className="group-hover:bg-primary-hover">
           <FileUp aria-hidden="true" />
           {buttonLabel}
         </Button>
+        {/* Presses here must not open the file picker. */}
+        {footer && (
+          <div className="cursor-auto" onClick={(event) => event.stopPropagation()}>
+            {footer}
+          </div>
+        )}
       </>
     );
   }
@@ -217,6 +234,7 @@ export function FileDropzone({
       onClick={handleZoneClick}
       className={cn(
         'flex min-h-80 min-w-0 flex-col items-start justify-center gap-6 rounded-lg border-2 p-6 transition-colors duration-120 md:p-9',
+        large && 'p-5 md:min-h-122 md:p-12',
         look,
       )}
     >
@@ -248,21 +266,30 @@ function DropzoneMessage({
   icon,
   title,
   help,
+  large = false,
 }: {
   titleId: string;
   icon: ReactNode;
   title: string;
   help?: string;
+  large?: boolean;
 }) {
   return (
     <div>
-      <div aria-hidden="true" className="mb-6 [&_svg]:size-13 [&_svg]:stroke-[1.25]">
+      <div
+        aria-hidden="true"
+        className={cn('mb-6 [&_svg]:size-13 [&_svg]:stroke-[1.25]', large && 'md:[&_svg]:size-18')}
+      >
         {icon}
       </div>
-      <h2 id={titleId} className="text-h3 wrap-anywhere">
+      <h2 id={titleId} className={cn('text-h3 wrap-anywhere', large && 'text-wrap md:text-h2')}>
         {title}
       </h2>
-      {help && <p className="mt-2 wrap-anywhere">{help}</p>}
+      {help && (
+        <p className={cn('mt-2 wrap-anywhere', large && 'text-ink-muted md:text-body-lg')}>
+          {help}
+        </p>
+      )}
     </div>
   );
 }

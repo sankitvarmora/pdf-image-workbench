@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { sitePages } from './site';
 import { toolContent } from './tool-content';
-import { categories, searchTools, tools, toolsInCategory } from './tools';
+import { categories, searchTools, tools, toolsForFile, toolsInCategory } from './tools';
 
 describe('tools registry', () => {
   it('has unique slugs that never clash with a site page', () => {
@@ -30,6 +30,14 @@ describe('tool content', () => {
     for (const tool of tools.filter((item) => item.status === 'live')) {
       expect(toolContent[tool.slug], tool.name).toBeDefined();
     }
+  });
+});
+
+describe('toolsForFile', () => {
+  it('suggests only tools that open the file, popular ones first', () => {
+    expect(toolsForFile('pdf')[0].name).toBe('Merge PDF');
+    expect(toolsForFile('image')[0].name).toBe('JPG to PDF');
+    expect(toolsForFile('heic').map((tool) => tool.name)).toEqual(['HEIC to JPG']);
   });
 });
 
