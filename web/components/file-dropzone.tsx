@@ -4,7 +4,8 @@ import { Check, File as FileIcon, FileDown, FileUp, FileX, Lock, X } from 'lucid
 import { useId, useRef, useState, type DragEvent, type MouseEvent, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { ProgressBar } from '@/components/ui/progress-bar';
-import { splitFiles } from '@/lib/accept-files';
+import { describeRejected, splitFiles, type FileProblem } from '@/lib/accept-files';
+import { countFiles } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 export interface AddingFile {
@@ -12,13 +13,6 @@ export interface AddingFile {
   name: string;
   /** 0 to 100. A file at 100 shows as added. */
   progress: number;
-}
-
-export interface DropzoneError {
-  /** Says what happened and names the file. */
-  title: string;
-  /** Says how to fix it. */
-  message: string;
 }
 
 interface FileDropzoneProps {
@@ -38,13 +32,11 @@ interface FileDropzoneProps {
   onCancelFile?: (id: string) => void;
   onCancelAll?: () => void;
   /** A problem found after the files were added, such as a damaged PDF. */
-  error?: DropzoneError;
+  error?: FileProblem;
   onDismissError?: () => void;
   /** Starts in the drag-over state. For the component gallery. */
   initialDragCount?: number;
 }
-
-const countFiles = (count: number) => (count === 1 ? '1 file' : `${count} files`);
 
 export function FileDropzone({
   accept,
@@ -66,7 +58,7 @@ export function FileDropzone({
   // Counts enter and leave events, which also fire for child elements.
   const dragDepth = useRef(0);
   const [dragCount, setDragCount] = useState(initialDragCount);
-  const [ownError, setOwnError] = useState<DropzoneError>();
+  const [ownError, setOwnError] = useState<FileProblem>();
 
   const disabled = disabledReason !== undefined;
   const busy = adding.length > 0;
@@ -249,24 +241,6 @@ export function FileDropzone({
       </p>
     </div>
   );
-}
-
-function describeRejected(
-  rejected: readonly File[],
-  accepted: readonly File[],
-  acceptLabel: string,
-): DropzoneError {
-  const kept = accepted.length > 0 ? ` We kept the other ${countFiles(accepted.length)}.` : '';
-  if (rejected.length === 1) {
-    return {
-      title: `${rejected[0].name} can't be opened`,
-      message: `Use ${acceptLabel}.${kept}`,
-    };
-  }
-  return {
-    title: `${countFiles(rejected.length)} can't be opened`,
-    message: `${rejected.map((file) => file.name).join(', ')}. Use ${acceptLabel}.${kept}`,
-  };
 }
 
 function DropzoneMessage({

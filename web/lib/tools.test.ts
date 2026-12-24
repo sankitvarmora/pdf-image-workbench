@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { sitePages } from './site';
+import { toolContent } from './tool-content';
 import { categories, searchTools, tools, toolsInCategory } from './tools';
 
 describe('tools registry', () => {
@@ -16,6 +17,19 @@ describe('tools registry', () => {
   it('puts every tool in a listed category', () => {
     const grouped = categories.flatMap((category) => toolsInCategory(category.id));
     expect(grouped).toHaveLength(tools.length);
+  });
+});
+
+describe('tool content', () => {
+  it('belongs to a listed tool', () => {
+    const slugs = tools.map((tool) => tool.slug);
+    for (const slug of Object.keys(toolContent)) expect(slugs).toContain(slug);
+  });
+
+  it('exists for every live tool', () => {
+    for (const tool of tools.filter((item) => item.status === 'live')) {
+      expect(toolContent[tool.slug], tool.name).toBeDefined();
+    }
   });
 });
 

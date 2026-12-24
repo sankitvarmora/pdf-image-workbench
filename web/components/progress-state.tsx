@@ -37,6 +37,8 @@ interface Processing extends Common {
   /** Index of the step being worked on. Earlier steps are done. */
   currentStep: number;
   onCancel: () => void;
+  /** Moves focus to the title, for when the button that started the work is gone. */
+  focusTitle?: boolean;
 }
 
 interface Failed extends Common {
@@ -89,6 +91,8 @@ export function ProgressState(props: ProgressStateProps) {
     const { originalUnchanged = true, focusTitle = true } = props;
     return (
       <StatusCard
+        // A new card, so focus moves to the title even when it replaces the progress.
+        key="error"
         tile={<TriangleAlert />}
         tileClassName="bg-error text-on-status"
         title={props.title}
@@ -123,6 +127,7 @@ export function ProgressState(props: ProgressStateProps) {
       tileClassName="bg-primary-tint-strong text-primary"
       title={percent === undefined ? title : `${title}, ${Math.round(percent)}%`}
       fileName={props.fileName}
+      focusTitle={props.focusTitle}
       // The step, not the percentage, so screen readers aren't interrupted all the time.
       announcement={`${title}. ${steps[currentStep] ?? ''}`}
       actions={
@@ -132,29 +137,31 @@ export function ProgressState(props: ProgressStateProps) {
       }
     >
       {percent !== undefined && <ProgressBar value={percent} label={title} />}
-      <ol className="space-y-3">
-        {steps.map((step, index) => {
-          const done = index < currentStep;
-          const current = index === currentStep;
-          return (
-            <li
-              key={step}
-              aria-current={current ? 'step' : undefined}
-              className={cn(
-                'flex items-center gap-3',
-                current && 'font-semibold',
-                !done && !current && 'text-ink-muted',
-              )}
-            >
-              {done && <Check aria-hidden="true" className="size-5 stroke-2 text-success" />}
-              {current && <Spinner className="text-primary" />}
-              {!done && !current && <Minus aria-hidden="true" className="size-5" />}
-              {step}
-              {done && <span className="sr-only">(done)</span>}
-            </li>
-          );
-        })}
-      </ol>
+      {steps.length > 0 && (
+        <ol className="space-y-3">
+          {steps.map((step, index) => {
+            const done = index < currentStep;
+            const current = index === currentStep;
+            return (
+              <li
+                key={step}
+                aria-current={current ? 'step' : undefined}
+                className={cn(
+                  'flex items-center gap-3',
+                  current && 'font-semibold',
+                  !done && !current && 'text-ink-muted',
+                )}
+              >
+                {done && <Check aria-hidden="true" className="size-5 stroke-2 text-success" />}
+                {current && <Spinner className="text-primary" />}
+                {!done && !current && <Minus aria-hidden="true" className="size-5" />}
+                {step}
+                {done && <span className="sr-only">(done)</span>}
+              </li>
+            );
+          })}
+        </ol>
+      )}
     </StatusCard>
   );
 }

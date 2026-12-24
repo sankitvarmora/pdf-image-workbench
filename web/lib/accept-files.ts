@@ -1,3 +1,12 @@
+import { countFiles } from './format';
+
+export interface FileProblem {
+  /** Says what happened and names the file. */
+  title: string;
+  /** Says how to fix it. */
+  message: string;
+}
+
 /**
  * Checks a file against an `<input accept>` list, such as ".pdf,image/*".
  * Browsers apply `accept` in the file picker but not to dropped files, and they often
@@ -28,4 +37,23 @@ export function splitFiles(
   const rejected: File[] = [];
   for (const file of files) (isAccepted(file, accept) ? accepted : rejected).push(file);
   return { accepted, rejected };
+}
+
+/** Names the files that don't match `accept`, for the error message. */
+export function describeRejected(
+  rejected: readonly File[],
+  accepted: readonly File[],
+  acceptLabel: string,
+): FileProblem {
+  const kept = accepted.length > 0 ? ` We kept the other ${countFiles(accepted.length)}.` : '';
+  if (rejected.length === 1) {
+    return {
+      title: `${rejected[0].name} can't be opened`,
+      message: `Use ${acceptLabel}.${kept}`,
+    };
+  }
+  return {
+    title: `${countFiles(rejected.length)} can't be opened`,
+    message: `${rejected.map((file) => file.name).join(', ')}. Use ${acceptLabel}.${kept}`,
+  };
 }

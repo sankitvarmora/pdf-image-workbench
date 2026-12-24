@@ -28,7 +28,7 @@ import {
 } from 'lucide-react';
 
 // The one list of tools. The navbar, phone menu, footer, home grid, all-tools page
-// and tool routes all read from here.
+// and tool routes all read from here. Page copy (how-to and FAQ) is in tool-content.ts.
 
 export type CategoryId = 'pdf' | 'image' | 'convert' | 'ai';
 
@@ -51,6 +51,8 @@ export interface Tool {
   category: CategoryId;
   /** Under 34 characters, so it fits on one line of a tool card. */
   description: string;
+  /** One sentence for the top of the tool's page. Falls back to `description`. */
+  intro?: string;
   status: ToolStatus;
 }
 
@@ -92,6 +94,7 @@ export const tools: readonly Tool[] = [
     icon: Combine,
     category: 'pdf',
     description: 'Join several PDFs into one',
+    intro: 'Join several PDFs into one file, in the order you want.',
     status: 'planned',
   },
   {
@@ -271,6 +274,17 @@ export const tools: readonly Tool[] = [
     status: 'planned',
   },
 ];
+
+export function getTool(slug: string): Tool {
+  const tool = tools.find((item) => item.slug === slug);
+  if (!tool) throw new Error(`No tool has the slug "${slug}"`);
+  return tool;
+}
+
+/** Text for the top of the tool's page and its meta description. */
+export function toolIntro(tool: Tool): string {
+  return tool.intro ?? `${tool.description}.`;
+}
 
 export function toolHref(tool: Tool): `/${string}` {
   return `/${tool.slug}`;

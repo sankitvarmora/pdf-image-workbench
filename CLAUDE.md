@@ -4,7 +4,7 @@
 
 A privacy-first website of PDF and image tools, built for India first. Most tools run in the user's browser, so files never leave the device. The Go API is only for work a browser can't do well, plus accounts and billing later. "Papertuck" is a working name.
 
-**Status:** shared layout and reusable components are built. No tool is built yet.
+**Status:** shared layout, reusable components and the `ToolPage` template are built. No real tool is built yet.
 
 Read before building:
 
@@ -37,11 +37,15 @@ web/
   components/ui/      shadcn/ui primitives, restyled with our tokens
   app/[slug]/         "Not ready yet" page for planned tools and unbuilt site pages
   app/dev/components/ Gallery of every component state (development only)
+  app/dev/tool-page/  Dummy tool that shows the ToolPage template (development only)
   components/         Shared components made from the primitives
   components/layout/  Header, mega menu, phone menu, footer
+  components/tool-page/ ToolPage template, and ToolSeo for the how-to and FAQ
   features/<tool>/    One folder per tool (create with the first tool)
   lib/                Helpers with no UI
   lib/tools.ts        The tools registry
+  lib/tool-content.ts How-to steps and FAQ for each tool, by slug
+  lib/tool-job.ts     Types for a tool's process function, and ToolError
   lib/site.ts         Site name and the non-tool pages the layout links to
   styles/tokens.css   Color tokens, light and dark
   tailwind.config.js  Maps tokens to Tailwind classes
@@ -68,13 +72,55 @@ web/
 ### Tools and shared components
 
 - `lib/tools.ts` is the only list of tools. The navbar, phone menu, footer, home grid, all-tools page and `[slug]` route all read from it. Never list tools anywhere else.
-- To ship a tool: add `app/<slug>/page.tsx` and change its `status` from `planned` to `live`. For a site page, add its route and take it out of `sitePages` in `lib/site.ts`.
+- To ship a tool: add `app/<slug>/page.tsx`, add its how-to and FAQ to `lib/tool-content.ts`, and change its `status` from `planned` to `live`. For a site page, add its route and take it out of `sitePages` in `lib/site.ts`.
 - Category colors come from `lib/category-classes.ts`, because Tailwind can't find names built from pieces.
-- Build tool pages from `FileDropzone`, `FileThumbnail`, `OptionsPanel` (with `Input`, `Select` and `Toggle`), then `ProgressState`, then `DownloadState` in the same place.
+- Build every tool page with `ToolPage` (below). Don't rebuild its states from `FileDropzone`, `ProgressState` and the rest.
 - When you add or change a component, show every state in `app/dev/components/gallery.tsx` and check light, dark and 320px wide.
 - Icons are functions, so a Server Component can't pass a `Tool` to a Client Component. Pass the slug, or import the registry in the client file.
 - Leave `partialPrefetching` off in `next.config.ts`. With it on, unknown addresses return 200 instead of 404.
 - The footer says "Your files stay on your device." That must stay true for every live tool. Change the line before shipping a tool that uses a server.
+
+### ToolPage
+
+`ToolPage` runs a whole tool: empty, files added, processing (or an error), done. A tool supplies its options and its `process` function. `app/dev/tool-page/` is a working example, at `/dev/tool-page`.
+
+```tsx
+// features/merge-pdf/merge-pdf.tsx
+'use client';
+
+export function MergePdf() {
+  return (
+    <ToolPage
+      tool={getTool('merge-pdf')}
+      accept=".pdf,application/pdf"
+      acceptLabel="PDF"
+      fileNoun="PDFs"
+      maxFiles={maxFiles}
+      minFiles={2}
+      reorderable
+      readFile={readPdf} // page count and preview, throws if damaged
+      Options={MergeOptions} // gets { value, onChange, files }
+      defaultOptions={{ name: 'merged' }}
+      describeOptions={(options) => `${options.name}.pdf`}
+      process={mergePdfs} // (files, options, { signal, onProgress }) => Promise<File>
+      verb={{ action: 'Merge', working: 'Merging' }}
+      steps={['Reading the pages', 'Writing the new file']}
+      resultNoun="PDF"
+    />
+  );
+}
+
+// app/merge-pdf/page.tsx (Server Component)
+<MergePdf />
+<ToolSeo tool={getTool('merge-pdf')} />
+```
+
+- `process` gets the files in the order shown and returns one `File`, whose name is the download name. Return a ZIP for several outputs.
+- In `process`, stop when `signal` aborts, report only real progress, and throw `ToolError` with a message written for the person. Other errors show a general message.
+- Leave out `Options` for a tool with no settings. Its panel then shows only the button. `defaultOptions` is still needed, such as `{}`.
+- A tool that sends files anywhere must set `serverNotice`: what is sent, where, and when it is deleted. Otherwise the page says "Your files stay on your device".
+- Import `lib/tool-content.ts` only from Server Components, so its text stays out of the browser's JavaScript. FAQ answers must be true of the built tool. A test fails if a live tool has no entry.
+- `ToolSeo` also writes the FAQ structured data.
 
 ### Go
 
@@ -93,7 +139,7 @@ In `/web`:
 | Command | Does |
 |---|---|
 | `npm install` | Install dependencies |
-| `npm run dev` | Dev server on http://localhost:3000. Component gallery at `/dev/components` |
+| `npm run dev` | Dev server on http://localhost:3000. Component gallery at `/dev/components`, dummy tool at `/dev/tool-page` |
 | `npm run lint` | ESLint, warnings fail |
 | `npm run typecheck` | TypeScript only |
 | `npm test` | Vitest |

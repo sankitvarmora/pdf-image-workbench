@@ -31,8 +31,16 @@ export function SiteHeader() {
           <Link href="/login" className={smallButton}>
             Sign in
           </Link>
-          {/* Goes to the tools list until the home page has a drop zone. */}
-          <Link href="/tools" className={smallButton}>
+          {/* Goes to the tools list until the home page has a drop zone. Hidden on tool pages,
+              which have their own. */}
+          <Link
+            href="/tools"
+            className={buttonVariants({
+              variant: 'secondary',
+              size: 'sm',
+              className: 'group-has-data-tool-page/body:hidden',
+            })}
+          >
             Choose a file
           </Link>
         </div>

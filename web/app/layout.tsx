@@ -19,7 +19,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
-      <body className="flex min-h-dvh flex-col antialiased">
+      <body className="group/body flex min-h-dvh flex-col antialiased">
         <a
           href="#main"
           className="sr-only z-40 bg-surface px-5 py-3 font-semibold text-primary focus:not-sr-only focus:absolute focus:top-3 focus:left-3"
