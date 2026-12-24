@@ -47,7 +47,6 @@ export function MergePdf() {
       verb={{ action: 'Merge', working: 'Merging' }}
       steps={['Copying the pages', 'Writing the new file']}
       resultNoun="PDF"
-      nextTool={getTool('compress-pdf')}
     />
   );
 }

@@ -1,11 +1,8 @@
 'use client';
 
 import { Check, Download, FolderCheck } from 'lucide-react';
-import Link from 'next/link';
 import { StatusCard } from '@/components/status-card';
 import { Button } from '@/components/ui/button';
-import { buttonVariants } from '@/components/ui/button-variants';
-import { toolHref, type Tool } from '@/lib/tools';
 
 export interface DownloadResult {
   /** The main result, such as "75% smaller". */
@@ -25,13 +22,14 @@ export interface DownloadStateProps {
   /** Such as "Compress another". */
   anotherLabel: string;
   onAnother: () => void;
-  /** Suggested once the file is saved. */
-  nextTool?: Tool;
   /** Moves focus to the title. Turn off only in the component gallery. */
   focusTitle?: boolean;
 }
 
-/** After the work: ready to download, saving, and saved. Takes over from `ProgressState`. */
+/**
+ * After the work: ready to download, saving, and saved. Takes over from `ProgressState`.
+ * `NextTools` goes under it.
+ */
 export function DownloadState({
   status,
   fileName,
@@ -40,7 +38,6 @@ export function DownloadState({
   onDownload,
   anotherLabel,
   onAnother,
-  nextTool,
   focusTitle = true,
 }: DownloadStateProps) {
   const view = {
@@ -75,16 +72,9 @@ export function DownloadState({
             {status === 'saving' && 'Saving'}
             {status === 'saved' && 'Download again'}
           </Button>
-          {status === 'saved' && nextTool ? (
-            <Link href={toolHref(nextTool)} className={buttonVariants({ variant: 'secondary' })}>
-              <nextTool.icon aria-hidden="true" />
-              {nextTool.name}
-            </Link>
-          ) : (
-            <Button variant="secondary" disabled={status === 'saving'} onClick={onAnother}>
-              {anotherLabel}
-            </Button>
-          )}
+          <Button variant="secondary" disabled={status === 'saving'} onClick={onAnother}>
+            {anotherLabel}
+          </Button>
         </>
       }
     >

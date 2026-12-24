@@ -1,4 +1,5 @@
-// Hands a file from the home page to the tool someone picks for it. It stays in memory.
+// Hands a file to the tool someone picks for it, from the home page or from another tool.
+// Nothing is copied or sent. Large results are already on disk, see disk-files.ts.
 
 let pending: { slug: string; files: File[] } | undefined;
 

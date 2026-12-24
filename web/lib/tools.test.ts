@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { sitePages } from './site';
 import { toolContent } from './tool-content';
-import { categories, searchTools, tools, toolsForFile, toolsInCategory } from './tools';
+import {
+  categories,
+  getTool,
+  nextTools,
+  searchTools,
+  tools,
+  toolsForFile,
+  toolsInCategory,
+} from './tools';
 
 describe('tools registry', () => {
   it('has unique slugs that never clash with a site page', () => {
@@ -38,6 +46,24 @@ describe('toolsForFile', () => {
     expect(toolsForFile('pdf')[0].name).toBe('Merge PDF');
     expect(toolsForFile('image')[0].name).toBe('JPG to PDF');
     expect(toolsForFile('heic').map((tool) => tool.name)).toEqual(['HEIC to JPG']);
+  });
+});
+
+describe('nextTools', () => {
+  it.each(['pdf', 'image'] as const)('suggests four other tools that open a %s', (kind) => {
+    for (const current of tools) {
+      const next = nextTools(current, kind);
+      expect(next).toHaveLength(4);
+      expect(next).not.toContain(current);
+      for (const tool of next) expect(tool.accepts, tool.name).toContain(kind);
+    }
+  });
+
+  it('puts live tools first', () => {
+    const next = nextTools(getTool('compress-pdf'), 'pdf');
+    const statuses = next.map((tool) => tool.status);
+    expect(statuses).toEqual([...statuses].sort());
+    expect(next[0].status).toBe('live');
   });
 });
 

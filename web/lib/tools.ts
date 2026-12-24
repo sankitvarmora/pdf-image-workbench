@@ -313,6 +313,14 @@ const popularSlugs: readonly string[] = [
   'extract-text',
 ];
 
+/** What people often do next with a finished file, most useful first. */
+const nextSlugs: Record<FileKind, readonly string[]> = {
+  pdf: ['compress-pdf', 'protect-pdf', 'sign-pdf', 'organize-pdf', 'merge-pdf', 'split-pdf'],
+  image: ['compress-image', 'resize-image', 'crop-image', 'jpg-to-pdf', 'remove-background'],
+  heic: ['heic-to-jpg'],
+};
+const maxNextTools = 4;
+
 export function getTool(slug: string): Tool {
   const tool = tools.find((item) => item.slug === slug);
   if (!tool) throw new Error(`No tool has the slug "${slug}"`);
@@ -326,6 +334,16 @@ export function toolsForFile(kind: FileKind): readonly Tool[] {
   const matches = tools.filter((tool) => tool.accepts.includes(kind));
   const isPopular = (tool: Tool) => popularSlugs.includes(tool.slug);
   return [...matches.filter(isPopular), ...matches.filter((tool) => !isPopular(tool))];
+}
+
+/** Up to four tools to use next on a file that `current` made. Live ones come first. */
+export function nextTools(current: Tool, kind: FileKind): readonly Tool[] {
+  const others = nextSlugs[kind].map(getTool).filter((tool) => tool.slug !== current.slug);
+  const isLive = (tool: Tool) => tool.status === 'live';
+  return [...others.filter(isLive), ...others.filter((tool) => !isLive(tool))].slice(
+    0,
+    maxNextTools,
+  );
 }
 
 /** Text for the top of the tool's page and its meta description. */

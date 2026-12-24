@@ -52,7 +52,9 @@ web/
   lib/worker-job.ts   Runs a tool's work in a Web Worker
   lib/pdf/read-pdf.ts Page count and preview of a PDF, for `readFile`
   lib/file-name.ts    Makes a safe download name from what someone typed
-  lib/pending-files.ts Hands a file from the home page to a tool
+  lib/pending-files.ts Hands a file to a tool, from the home page or another tool
+  lib/disk-files.ts   Keeps large results in IndexedDB instead of memory
+  lib/file-kind.ts    Tells if a file is a PDF, an image or HEIC
   scripts/copy-pdfjs.mjs Copies PDF.js files to public/pdfjs/ (not in Git)
   lib/site.ts         Site name and the non-tool pages the layout links to
   public/samples/     Our sample files for the home page drop zone
@@ -132,6 +134,8 @@ export function MergePdf() {
 - `process` gets the files in the order shown and returns one `File`, whose name is the download name. Return a ZIP for several outputs.
 - In `process`, stop when `signal` aborts, report only real progress, and throw `ToolError` with a message written for the person. Other errors show a general message.
 - Leave out `Options` for a tool with no settings. Its panel then shows only the button. `defaultOptions` is still needed, such as `{}`.
+- The done screen suggests next tools and passes them the finished file. `ToolPage` does this by itself. `nextSlugs` in `lib/tools.ts` sets which tools and their order. Live tools come first, and planned ones show "Not ready yet".
+- Results over 20 MB move to IndexedDB (`lib/disk-files.ts`) and are deleted when the tab closes. Don't store files anywhere else.
 - A tool that sends files anywhere must set `serverNotice`: what is sent, where, and when it is deleted. Otherwise the page says "Your files stay on your device".
 - Import `lib/tool-content.ts` only from Server Components, so its text stays out of the browser's JavaScript. FAQ answers must be true of the built tool. A test fails if a live tool has no entry.
 - `ToolSeo` also writes the FAQ structured data.

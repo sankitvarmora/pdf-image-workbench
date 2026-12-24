@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { DownloadState, type DownloadResult } from '@/components/download-state';
 import { FileDropzone } from '@/components/file-dropzone';
+import { NextTools } from '@/components/next-tools';
 import { OptionsPanel } from '@/components/options-panel';
 import { ProgressState } from '@/components/progress-state';
 import type { ToolFile } from '@/components/tool-page/file-grid';
@@ -18,12 +19,14 @@ import { ToolHero } from '@/components/tool-page/tool-hero';
 import { Button } from '@/components/ui/button';
 import { Toast } from '@/components/ui/toast';
 import { describeRejected, splitFiles, type FileProblem } from '@/lib/accept-files';
+import { deleteFromDisk, moveToDisk, openDisk } from '@/lib/disk-files';
 import { downloadFile } from '@/lib/download';
+import { fileKind } from '@/lib/file-kind';
 import { countFiles } from '@/lib/format';
-import { takeFiles } from '@/lib/pending-files';
+import { passFiles, takeFiles } from '@/lib/pending-files';
 import { ToolError, type ProcessFiles, type ToolProgress } from '@/lib/tool-job';
-import type { Tool } from '@/lib/tools';
-import { limits } from '@/src/config/limits';
+import { nextTools, type Tool } from '@/lib/tools';
+import { limits, maxFileBytes } from '@/src/config/limits';
 
 export interface ToolOptionsProps<Options> {
   value: Options;
@@ -72,8 +75,6 @@ export interface ToolPageProps<Options> {
   resultNoun: string;
   /** The result band, such as "75% smaller". Leave out when there is nothing to compare. */
   describeResult?: (input: readonly File[], output: File) => DownloadResult | undefined;
-  /** Suggested after saving. Shown only if that tool is live. */
-  nextTool?: Tool;
 
   /**
    * Required for a tool that sends files anywhere: what is sent, where, and when it is
@@ -108,7 +109,6 @@ export function ToolPage<Options>({
   steps = [],
   resultNoun,
   describeResult,
-  nextTool,
   serverNotice,
 }: ToolPageProps<Options>) {
   const maxFiles = Math.min(ownMaxFiles, limits.maxFiles);
@@ -118,6 +118,8 @@ export function ToolPage<Options>({
   const [problem, setProblem] = useState<FileProblem>();
   const [removed, setRemoved] = useState<{ item: ToolFile; index: number }>();
   const rootRef = useRef<HTMLDivElement>(null);
+  /** The finished file, and whether another tool uses it now. */
+  const outputRef = useRef<{ file: File; passedOn: boolean }>(null);
   const controllerRef = useRef<AbortController>(null);
   const nextId = useRef(0);
 
@@ -129,6 +131,9 @@ export function ToolPage<Options>({
 
   // Stop working when the person leaves the page.
   useEffect(() => cancel, [cancel]);
+
+  // Deletes anything a crashed tab left behind.
+  useEffect(() => void openDisk(), []);
 
   const dismissRemoved = useCallback(() => setRemoved(undefined), []);
 
@@ -174,13 +179,14 @@ export function ToolPage<Options>({
     );
   }
 
-  // A file dropped on the home page. This also runs when Next.js shows a page again.
+  // A file from the home page or from the tool before. This also runs when Next.js shows a page again.
   const addPendingFiles = useEffectEvent(() => {
     const pending = takeFiles(tool.slug);
     if (pending.length === 0) return;
-    setJob(idle);
-    // After a finished job, these start a new one.
-    addFiles(pending, undefined, job.status === 'idle' ? files : []);
+    // Join files that are waiting, but replace those of a finished job or a full tool.
+    const joins = job.status === 'idle' && files.length + pending.length <= maxFiles;
+    clearJob();
+    addFiles(pending, undefined, joins ? files : []);
   });
   useEffect(() => queueMicrotask(addPendingFiles), []);
 
@@ -202,10 +208,38 @@ export function ToolPage<Options>({
     rootRef.current?.focus();
   }
 
+  function clearJob() {
+    const output = outputRef.current;
+    outputRef.current = null;
+    if (output && !output.passedOn) void deleteFromDisk(output.file);
+    setJob(idle);
+  }
+
+  /** Large files leave memory once they're on disk. The person needn't wait for it. */
+  async function keepOutput(file: File) {
+    const output = { file, passedOn: false };
+    outputRef.current = output;
+    const stored = await moveToDisk(file);
+    if (stored === file) return;
+    if (outputRef.current !== output) return void deleteFromDisk(stored);
+    output.file = stored;
+    setJob((current) =>
+      current.status === 'done' && current.output === file
+        ? { ...current, output: stored }
+        : current,
+    );
+  }
+
+  function passOutput(next: Tool) {
+    if (!outputRef.current) return;
+    outputRef.current.passedOn = true;
+    passFiles(next.slug, [outputRef.current.file]);
+  }
+
   function startOver() {
     setFiles([]);
     setProblem(undefined);
-    setJob(idle);
+    clearJob();
     rootRef.current?.focus();
   }
 
@@ -230,6 +264,7 @@ export function ToolPage<Options>({
       });
       if (signal.aborted) return;
       setJob({ status: 'done', output, result: describeResult?.(input, output), saved: false });
+      void keepOutput(output);
     } catch (error) {
       if (signal.aborted) return;
       setJob({
@@ -248,20 +283,28 @@ export function ToolPage<Options>({
   function renderState() {
     if (job.status === 'done') {
       const { output } = job;
+      const kind = fileKind(output);
       return (
-        <DownloadState
-          status={job.saved ? 'saved' : 'ready'}
-          fileName={output.name}
-          noun={resultNoun}
-          result={job.result}
-          onDownload={() => {
-            downloadFile(output);
-            setJob({ ...job, saved: true });
-          }}
-          anotherLabel={`${verb.action} another`}
-          onAnother={startOver}
-          nextTool={nextTool?.status === 'live' ? nextTool : undefined}
-        />
+        <div className="space-y-8">
+          <DownloadState
+            status={job.saved ? 'saved' : 'ready'}
+            fileName={output.name}
+            noun={resultNoun}
+            result={job.result}
+            onDownload={() => {
+              downloadFile(output);
+              setJob((current) =>
+                current.status === 'done' ? { ...current, saved: true } : current,
+              );
+            }}
+            anotherLabel={`${verb.action} another`}
+            onAnother={startOver}
+          />
+          {/* Every tool turns away a file over the limit, so don't suggest any. */}
+          {kind && output.size <= maxFileBytes && (
+            <NextTools tools={nextTools(tool, kind)} noun={resultNoun} onPick={passOutput} />
+          )}
+        </div>
       );
     }
 

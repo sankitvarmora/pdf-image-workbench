@@ -616,7 +616,7 @@ One `surface` card, 28px padding, `rounded-md`, that changes in place. Header: 5
 | Processing | Spinner on `primary-tint-strong` | "Compressing, 62%", bar, step list | "Cancel" |
 | Success | `check` on `success` | "Your PDF is ready", result band | "Download PDF", "Compress another" |
 | Downloading | `download` on `primary-tint-strong` | "Saving your PDF", result band | "Saving" (loading), second button disabled |
-| Downloaded | `folder-check` on `success` | "Saved to your downloads", result band | "Download again", a suggested next tool |
+| Downloaded | `folder-check` on `success` | "Saved to your downloads", result band | "Download again", "Compress another" |
 | Error | `triangle-alert` on `error` | "Compressing stopped at 62%", `error` bar, cause, "Your original file is unchanged." | A way forward, "Choose another file" |
 
 - Bars are 8px tall with square ends: `line` track, `primary` fill, `role="progressbar"` with its values.
@@ -624,6 +624,8 @@ One `surface` card, 28px padding, `rounded-md`, that changes in place. Header: 5
 - Steps: done is a `success` check, current is a spinner at 600 weight, next is a `minus` in `ink-muted`.
 - The result band is `marker` with `on-marker` text: the main result in `.heading text-h2` on the left, before and after on the right. Leave it out when there is no meaningful result to show.
 - Move focus to the title on success and on error.
+
+**Next tools:** under the card from success on. A `text-h4` title, "Do more with this PDF", then up to 4 small tool rows, in 2 columns from 640px. Each row is 60px tall with a 44px category tile and the name at 600. Picking one opens that tool with the finished file already added. A tool that isn't built has a `disabled` fill, no link and "Not ready yet". Show nothing when the file is over the size limit or no tool opens it.
 
 ### Navbar and mega menu
 

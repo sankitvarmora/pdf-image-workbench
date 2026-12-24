@@ -7,8 +7,8 @@ import { formatBytes } from '@/lib/format';
 import { ToolError, type ToolJob } from '@/lib/tool-job';
 import { getTool } from '@/lib/tools';
 
-// Looks like Merge PDF, so it can be compared with docs/designs/tool-page-*.png, but only
-// gives back the first file.
+// Pretends to be a tool that isn't built, and only gives back the first file. Its done
+// screen can pass that file to Merge PDF, which is how to try out chaining.
 
 interface DummyOptions {
   name: string;
@@ -20,17 +20,17 @@ const steps = ['Reading the pages', 'Copying the first file', 'Writing the new f
 export function DummyTool() {
   return (
     <ToolPage
-      tool={getTool('merge-pdf')}
+      tool={getTool('compress-pdf')}
       accept=".pdf,application/pdf"
       acceptLabel="PDF"
       fileNoun="PDFs"
       reorderable
       readFile={readFile}
       Options={DummyOptionsFields}
-      defaultOptions={{ name: 'merged', fail: false }}
+      defaultOptions={{ name: 'compressed', fail: false }}
       describeOptions={(options) => `${options.name}.pdf`}
       process={returnFirstFile}
-      verb={{ action: 'Merge', working: 'Merging' }}
+      verb={{ action: 'Compress', working: 'Compressing' }}
       steps={steps}
       resultNoun="PDF"
       describeResult={(input, output) => ({
@@ -70,7 +70,7 @@ async function returnFirstFile(files: File[], options: DummyOptions, job: ToolJo
       throw new ToolError('This is a test. Turn off "Fail on purpose", then try again.');
     }
   }
-  return new File([files[0]], `${options.name || 'merged'}.pdf`, { type: files[0].type });
+  return new File([files[0]], `${options.name || 'compressed'}.pdf`, { type: files[0].type });
 }
 
 /** Counts pages well enough for simple PDFs. Real tools use lib/pdf/read-pdf.ts. */

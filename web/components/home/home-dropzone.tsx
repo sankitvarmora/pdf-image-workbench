@@ -1,26 +1,16 @@
 'use client';
 
 import { File as FileIcon } from 'lucide-react';
-import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { CategoryTile } from '@/components/category-tile';
 import { FileDropzone } from '@/components/file-dropzone';
 import { dropzoneId } from '@/components/layout/choose-file-link';
+import { ToolLink } from '@/components/tool-link';
 import { Button } from '@/components/ui/button';
-import { isAccepted, type FileProblem } from '@/lib/accept-files';
-import { categoryClasses } from '@/lib/category-classes';
+import type { FileProblem } from '@/lib/accept-files';
+import { acceptAnyKind, fileKind } from '@/lib/file-kind';
 import { formatBytes } from '@/lib/format';
 import { passFiles } from '@/lib/pending-files';
-import { toolHref, toolsForFile, type FileKind } from '@/lib/tools';
-import { cn } from '@/lib/utils';
-
-const acceptByKind: Record<FileKind, string> = {
-  pdf: '.pdf,application/pdf',
-  image: '.jpg,.jpeg,.png,image/jpeg,image/png',
-  heic: '.heic,.heif,image/heic,image/heif',
-};
-const accept = Object.values(acceptByKind).join(',');
-const kinds: readonly FileKind[] = ['pdf', 'image', 'heic'];
+import { toolsForFile } from '@/lib/tools';
 
 // Our own files in public/samples, so loading one sends nothing from the person.
 const samples = [
@@ -67,7 +57,7 @@ export function HomeDropzone() {
       ) : (
         <FileDropzone
           size="lg"
-          accept={accept}
+          accept={acceptAnyKind}
           acceptLabel="PDF, JPG, PNG or HEIC"
           multiple={false}
           title="Drop any PDF or image here"
@@ -103,7 +93,7 @@ function Suggestions({ file, onReset }: { file: File; onReset: () => void }) {
   // The drop zone that had focus is gone.
   useEffect(() => headingRef.current?.focus(), []);
 
-  const kind = kinds.find((item) => isAccepted(file, acceptByKind[item]));
+  const kind = fileKind(file);
   const suggested = kind ? toolsForFile(kind).slice(0, maxSuggestions) : [];
 
   return (
@@ -123,23 +113,12 @@ function Suggestions({ file, onReset }: { file: File; onReset: () => void }) {
       <ul className="grid w-full gap-3 sm:grid-cols-2">
         {suggested.map((tool) => (
           <li key={tool.slug}>
-            <Link
-              href={toolHref(tool)}
+            <ToolLink
+              tool={tool}
               onNavigate={() => {
                 if (tool.status === 'live') passFiles(tool.slug, [file]);
               }}
-              className={cn(
-                'flex min-h-15 items-center gap-3 rounded-md border border-line p-2 font-semibold inset-ring inset-ring-transparent transition-colors duration-120',
-                categoryClasses[tool.category].card,
-              )}
-            >
-              <CategoryTile
-                category={tool.category}
-                icon={tool.icon}
-                className="size-11 [&_svg]:size-6"
-              />
-              {tool.name}
-            </Link>
+            />
           </li>
         ))}
       </ul>

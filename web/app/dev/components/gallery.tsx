@@ -10,6 +10,7 @@ import {
 } from '@/components/file-thumbnail';
 import { HomeDropzone } from '@/components/home/home-dropzone';
 import { ToolSearch } from '@/components/home/tool-search';
+import { NextTools } from '@/components/next-tools';
 import { OptionsPanel } from '@/components/options-panel';
 import { ProgressState } from '@/components/progress-state';
 import { ToolCard, type ToolCardState } from '@/components/tool-card';
@@ -147,10 +148,13 @@ export function Gallery() {
             onDownload={noop}
             anotherLabel="Compress another"
             onAnother={noop}
-            nextTool={protectPdf}
             focusTitle={false}
           />
         ))}
+      </Group>
+
+      <Group title="NextTools" columns="lg:grid-cols-2">
+        <NextTools tools={[mergePdf, compressPdf, protectPdf]} noun="PDF" onPick={noop} />
       </Group>
 
       <Group title="Fields" columns="md:grid-cols-2 lg:grid-cols-4">
