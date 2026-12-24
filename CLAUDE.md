@@ -2,7 +2,7 @@
 
 ## Project summary
 
-A privacy-first website of PDF and image tools, built for India first. Most tools run in the user's browser, so files never leave the device. The Go API is only for work a browser can't do well, plus accounts and billing later. "Papertuck" is a working name.
+A privacy-first website of PDF and image tools, built for India first. Most tools run in the user's browser, so files never leave the device. The Go API is only for work a browser can't do well. "Papertuck" is a working name.
 
 **Status:** shared layout, reusable components, the `ToolPage` template and the home page are built. No real tool is built yet.
 
@@ -14,6 +14,7 @@ Read before building:
 
 ## Rules
 
+- The site is free for all, no auth or payments. Never add login, plans or paywalls.
 - Always follow `docs/DESIGN.md` and match the images in `docs/designs/`. If they disagree on a token or size, `DESIGN.md` wins.
 - One feature per branch. Run lint + build before every commit.
 - Update this file when you add a new pattern or command.
@@ -30,7 +31,7 @@ Read before building:
 api/                  Go service
   main.go             Entry point: config, server start and shutdown
   internal/httpx/     Router, middleware, shared handlers
-  internal/<area>/    One package per area (auth, jobs, billing...)
+  internal/<area>/    One package per area (jobs, storage...)
 docs/                 PRD, architecture, design system, design images
 web/
   app/                Routes, layouts and global CSS only
@@ -45,11 +46,12 @@ web/
   features/<tool>/    One folder per tool (create with the first tool)
   lib/                Helpers with no UI
   lib/tools.ts        The tools registry
-  lib/home-content.ts Home page FAQ, quotes and Pro offer
+  lib/home-content.ts Home page FAQ and quotes
   lib/tool-content.ts How-to steps and FAQ for each tool, by slug
   lib/tool-job.ts     Types for a tool's process function, and ToolError
   lib/site.ts         Site name and the non-tool pages the layout links to
   public/samples/     Our sample files for the home page drop zone
+  src/config/limits.ts Usage limits, the same for every visitor and tool
   styles/tokens.css   Color tokens, light and dark
   tailwind.config.js  Maps tokens to Tailwind classes
 ```
@@ -101,7 +103,6 @@ export function MergePdf() {
       accept=".pdf,application/pdf"
       acceptLabel="PDF"
       fileNoun="PDFs"
-      maxFiles={maxFiles}
       minFiles={2}
       reorderable
       readFile={readPdf} // page count and preview, throws if damaged
@@ -121,6 +122,8 @@ export function MergePdf() {
 <ToolSeo tool={getTool('merge-pdf')} />
 ```
 
+- Limits come from `src/config/limits.ts`: file size, files per job and pages per PDF. `ToolPage` and `FileDropzone` apply them, so tools don't check them again. Never write the numbers anywhere else. Set `maxFiles={1}` on a tool that takes one file.
+- The page limit needs `readFile` to return `pages`, so every tool that takes PDFs must have it.
 - `process` gets the files in the order shown and returns one `File`, whose name is the download name. Return a ZIP for several outputs.
 - In `process`, stop when `signal` aborts, report only real progress, and throw `ToolError` with a message written for the person. Other errors show a general message.
 - Leave out `Options` for a tool with no settings. Its panel then shows only the button. `defaultOptions` is still needed, such as `{}`.

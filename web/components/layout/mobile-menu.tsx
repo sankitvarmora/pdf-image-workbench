@@ -132,15 +132,8 @@ export function MobileMenu() {
           </ul>
         </nav>
 
-        <div className="grid flex-none grid-cols-2 gap-3 border-t border-line p-5">
-          <Link
-            href="/login"
-            onClick={close}
-            className={buttonVariants({ variant: 'secondary', className: 'px-3' })}
-          >
-            Sign in
-          </Link>
-          <ChooseFileLink onClick={close} className={buttonVariants({ className: 'px-3' })} />
+        <div className="flex-none border-t border-line p-5">
+          <ChooseFileLink onClick={close} className={buttonVariants({ className: 'w-full' })} />
         </div>
       </dialog>
     </div>

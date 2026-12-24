@@ -13,6 +13,8 @@ interface FileThumbnailProps {
   /** Such as "12 pages, 8.4 MB". Loading, dragging, disabled and error replace it. */
   details: string;
   state?: FileThumbnailState;
+  /** Shown in the error state in place of "Can't be read". */
+  errorLabel?: string;
   /** Picks the icon for the error state. */
   kind?: 'pdf' | 'image';
   /** Place in the list, shown between the handle and the remove button. */
@@ -35,6 +37,7 @@ export function FileThumbnail({
   name,
   details,
   state = 'default',
+  errorLabel,
   kind = 'pdf',
   position,
   children,
@@ -122,7 +125,7 @@ export function FileThumbnail({
             state === 'error' && 'font-semibold text-error',
           )}
         >
-          {stateDetails[state] ?? details}
+          {(state === 'error' && errorLabel) || (stateDetails[state] ?? details)}
         </p>
       </div>
     </article>

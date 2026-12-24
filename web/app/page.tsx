@@ -4,7 +4,6 @@ import { Hero } from '@/components/home/hero';
 import { HowItWorks } from '@/components/home/how-it-works';
 import { PopularTools } from '@/components/home/popular-tools';
 import { PrivacySection } from '@/components/home/privacy-section';
-import { ProBand } from '@/components/home/pro-band';
 import { Testimonials } from '@/components/home/testimonials';
 import { ToolsBrowser } from '@/components/tools-browser';
 import { homeFaq } from '@/lib/home-content';
@@ -13,7 +12,7 @@ import { siteName } from '@/lib/site';
 export const metadata: Metadata = {
   title: { absolute: `${siteName}: PDF and image tools with no uploads` },
   description:
-    'Merge, compress, convert and edit PDFs and images in your browser. No uploads and no account.',
+    'Merge, compress, convert and edit PDFs and images in your browser. Free, with no uploads and no signup.',
 };
 
 export default function Home() {
@@ -32,7 +31,6 @@ export default function Home() {
       <PrivacySection />
       <HowItWorks />
       <Testimonials />
-      <ProBand />
       <Faq title="Questions, answered" items={homeFaq} large />
     </>
   );

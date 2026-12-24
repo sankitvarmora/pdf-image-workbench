@@ -1,4 +1,5 @@
 import type { FaqItem } from '@/components/faq';
+import { limits } from '@/src/config/limits';
 
 // Text in [BRACKETS] is a placeholder. Replace it with real content before launch, and
 // never make up a quote or an answer.
@@ -23,7 +24,7 @@ export const homeFaq: readonly FaqItem[] = [
   },
   {
     question: 'Is there a file size limit?',
-    answer: '[ANSWER: file size limits]',
+    answer: `Yes. Each file can be up to ${limits.maxFileMB} MB, with up to ${limits.maxFiles} files at a time and ${limits.maxPages} pages in each PDF. The limits are the same for everyone.`,
   },
   {
     question: 'Do the AI tools work the same way?',
@@ -48,15 +49,3 @@ export const testimonials: readonly { quote: string; name: string; role: string 
     role: '[JOB, COMPANY]',
   },
 ];
-
-/** From docs/designs/home-desktop.png. Prices and features aren't final, see DESIGN.md 13. */
-export const proOffer = {
-  title: 'Do more with Papertuck Pro',
-  features: [
-    '200 AI uses a month',
-    '100 files at a time, up to 500 MB each',
-    'Your settings remembered for every tool',
-  ],
-  price: '₹167',
-  terms: 'a month, when you pay ₹1,999 for the year',
-};

@@ -12,15 +12,17 @@
 
 ## 1. Summary
 
-[Website name] is a web workbench for everyday PDF and image work: merge, compress, convert, resize, scan, OCR and more. Most tools run **inside the user's browser**, so files never leave the device. It is built for Indian users: exam-form photo presets, KB-exact compression, Indian-language UI and OCR, and rupee/UPI pricing with no trial traps.
+[Website name] is a web workbench for everyday PDF and image work: merge, compress, convert, resize, scan, OCR and more. Most tools run **inside the user's browser**, so files never leave the device. It is built for Indian users: exam-form photo presets, KB-exact compression, and Indian-language UI and OCR.
+
+The site is **100% free for everyone**. There is no login, no signup, no paid plan and no payment. Every visitor has the same tools and the same limits (§7).
 
 ### 1.1 Why now
 
 - **The incumbents upload every file.** iLovePDF, Smallpdf and TinyWow all process on their servers. India's NIC/MeitY cyber guidelines tell government staff not to use external sites to convert or compress documents, and privacy-aware companies copy that rule.
 - **Their free tiers frustrate users.** Smallpdf allows about 2 tasks a day. iLovePDF caps files and MB per task. TinyWow adds ads, captchas and slower processing.
-- **There are trust problems around billing.** Smallpdf's Trustpilot reviews are full of trials that silently became annual charges.
+- **People don't trust their billing.** Smallpdf's Trustpilot reviews are full of trials that silently became annual charges. We never charge, so there is nothing to distrust.
 - **India-specific needs go unserved.** Exam photo/signature resizing, "compress to under 50 KB" and Aadhaar/statement unlocking are huge, recurring searches. Today small, ad-heavy single-purpose sites serve them.
-- **Adobe now gives basic PDF tools away free in India** (with an account). Being "free" alone won't win. Being **private, instant, sign-up-free and built for India** can.
+- **Adobe now gives basic PDF tools away free in India** (with an account). Being "free" alone won't win. Being **free, private, instant, signup-free and built for India** can.
 
 ---
 
@@ -34,7 +36,7 @@
 |---|---|---|---|
 | 1 | **Privacy-first browser processing** | Core tools run client-side (WebAssembly + JS). No upload, no server copy, nothing to delete. Server processing is opt-in, clearly labelled, and only used for heavy jobs (Office-quality conversion, large OCR, AI). | A "Processed on your device: 0 bytes uploaded" badge on every local tool. A public "How it works" page. Tools keep working with Wi-Fi off (PWA). Each tool's page lists exactly which network calls it makes. |
 | 2 | **Speed** | No upload or download wait. Tool pages are light (≤ 200 KB JS before the engine is needed). WASM engines load lazily and stay cached. Works on mid-range Android over 4G. | A visible timer ("Done in 1.4 s"). Core Web Vitals in the green. Speed comparisons in marketing. |
-| 3 | **No sign-up for basic tools** | Every local tool works with no account, no email, no captcha and no daily cap. An account is needed only for Pro, cloud history and server-heavy tools above the free quota. | No login wall before download, ever, on free tools. |
+| 3 | **Free for everyone, no signup** | Every tool works with no account, no email and no captcha. There is one set of limits, and it is the same for every visitor. | No login wall and no paywall, ever. The limits are published on the site. |
 
 ### 2.2 Goals and success metrics (first 12 months)
 
@@ -44,8 +46,6 @@
 | Activation | % of tool-page visitors who download a result | ≥ 70% |
 | Speed | Median time from file drop to download ready (local tools) | ≤ 3 s for a 10 MB PDF on a mid-range Android |
 | Retention | 30-day returning users | ≥ 25% |
-| Monetisation | Free-to-paid conversion (of signed-in users) | ≥ 3% |
-| Trust | Billing-related refund requests | < 1% of payments |
 | SEO | Tool pages in top 3 for target Indian queries (e.g. "SSC photo resize 20kb") | 30 queries |
 
 ### 2.3 Non-goals (for now)
@@ -54,6 +54,7 @@
 - Enterprise e-signature workflows (request-to-sign, audit trails). Possibly V2+.
 - Video and audio tools.
 - Native mobile apps. The PWA covers mobile until V2.
+- Accounts, paid plans and payments. This is a permanent decision, not a later phase.
 
 ---
 
@@ -162,16 +163,11 @@ All AI tools are ☁️, opt-in, and come with a clear notice: "This file will b
 |---|---|
 | Hindi UI (plus English) | **MVP** |
 | PWA install and offline use of local tools | **MVP** |
-| Batch processing (multiple files per task) | **MVP** (free cap, see §7) |
+| Batch processing (multiple files per task) | **MVP** (same limits for everyone, see §7) |
 | "Next tool" chaining (result goes straight into the next tool) | **MVP** |
 | Share result (Web Share API → WhatsApp, Drive) | **MVP** |
-| Account (email OTP, Google, phone OTP) | V1 |
-| UPI / UPI AutoPay / cards via Razorpay or Cashfree | V1 |
-| Dashboard: history (metadata only by default), saved presets | V1 |
-| Optional encrypted cloud storage (Pro) | V2 |
+| Saved presets (kept on the device) | V1 |
 | More UI languages (Tamil, Bengali, Marathi, Telugu…) | V2 |
-| Public API for businesses | V2 |
-| Team plan (seats, central billing, GST invoice) | V2 |
 
 ---
 
@@ -189,14 +185,6 @@ All AI tools are ☁️, opt-in, and come with a clear notice: "This file will b
 ├── /exam-photo                     Exam photo & signature hub
 │   └── /exam-photo/<exam>          One page per exam preset (e.g. /exam-photo/ssc-chsl)
 ├── /workflows                      Saved/preset chains (V2)
-├── /pricing
-├── /login, /signup, /verify        Auth (V1)
-├── /dashboard                      (V1)
-│   ├── /dashboard/history
-│   ├── /dashboard/presets
-│   ├── /dashboard/files            (V2, Pro cloud storage)
-│   ├── /dashboard/billing
-│   └── /dashboard/settings
 ├── /blog
 │   ├── /blog/<slug>
 │   └── /blog/category/<cat>
@@ -204,11 +192,9 @@ All AI tools are ☁️, opt-in, and come with a clear notice: "This file will b
 ├── /about
 ├── /contact
 ├── /help (FAQ + guides)
-├── /api                            Developer docs (V2)
 ├── /status                         Uptime for server tools
 ├── /privacy
 ├── /terms
-├── /refund-policy
 ├── /cookie-policy
 ├── /grievance                      Grievance officer (IT Rules / DPDP)
 └── /404, /500, /offline            Error and offline pages
@@ -218,20 +204,15 @@ All AI tools are ☁️, opt-in, and come with a clear notice: "This file will b
 
 | Page | Purpose | Key elements | Release |
 |---|---|---|---|
-| **Home** | Get to a tool in one click; build trust | Search bar ("What do you want to do?"); top 8 tools; category tabs; exam photo shortcut; privacy badge + 1-line explainer; speed claim; language switch; testimonials; no pop-ups | MVP |
+| **Home** | Get to a tool in one click; build trust | Search bar ("What do you want to do?"); top 8 tools; category tabs; exam photo shortcut; privacy badge + 1-line explainer; trust line ("All tools free. No signup. Files processed in your browser."); speed claim; language switch; testimonials; no pop-ups | MVP |
 | **All tools / category hubs** | Discovery and SEO | Filterable grid; 🖥️/☁️ icon per tool; "New" tags | MVP |
 | **Tool page** (template) | Do one job | H1 with the task; drop zone above the fold; options panel; process button; result and download; "Next tool" suggestions; short how-to, FAQ and related tools below the fold (SEO); privacy badge | MVP |
 | **Exam preset pages** | Capture high-intent exam searches | Preset auto-applied; official specs table with a source link and "last verified" date; disclaimer to check the official notification | MVP |
-| **Pricing** | Convert to Pro honestly | Free vs Pro table; ₹ prices; monthly/yearly/day pass; "No card for free. Cancel in one tap. Reminder before every renewal"; FAQ; GST note | V1 |
-| **Login / Sign-up** | Low-friction auth | Email OTP, Google, phone OTP; no password needed; explains why an account helps | V1 |
-| **Dashboard** | Home for returning users | Recent tasks (file name, tool, time; no file content unless cloud storage is on); presets; quota meter; upgrade CTA | V1 |
-| **Billing** | Self-serve | Plan, next renewal date, one-tap cancel, GST invoices download, payment method (UPI AutoPay mandate) | V1 |
-| **Settings** | Control | Language, default quality, history on/off, delete account (immediate), data export | V1 |
 | **Blog** | SEO and education | How-to guides, exam form guides, Hindi articles; embedded tool CTA | MVP (5 posts), grows |
 | **How it works** | Trust | Diagram of local vs server processing; list of server tools; retention policy; open-source library credits | MVP |
 | **Help / FAQ** | Reduce support load | Search; per-tool guides; troubleshooting ("form says file too large") | MVP |
-| **Contact** | Support | Form + email; WhatsApp support for Pro (V2) | MVP |
-| **Legal: Privacy, Terms, Refund, Cookies, Grievance** | Compliance | DPDP Act 2023-aligned privacy notice (English + Hindi); named grievance officer; refund rules (see §7.3) | MVP (refund: V1) |
+| **Contact** | Support | Form + email | MVP |
+| **Legal: Privacy, Terms, Cookies, Grievance** | Compliance | DPDP Act 2023-aligned privacy notice (English + Hindi); named grievance officer | MVP |
 | **Status** | Transparency for server tools | Uptime, incidents | V1 |
 | **404 / 500 / Offline** | Recovery | Search + top tools; offline page lists tools that still work | MVP |
 
@@ -249,7 +230,7 @@ The flow is the same for every tool; only the options step changes.
    • Drop zone / "Choose files" / Paste / Google Drive (V1) / camera (mobile)
    • Validate type + size instantly (no upload happens)
    • Show file card: name, pages, current size, thumbnail
-   • Error states: wrong type → suggest converter; too big → show limit + Pro
+   • Error states: wrong type → suggest converter; too big → show the limit
         │
         ▼
 2. OPTIONS ─────────────────────────────────────────────────────────
@@ -272,7 +253,7 @@ The flow is the same for every tool; only the options step changes.
    • Result card: new size, % saved, "Done in 1.8 s", preview
    • [Download]  [Share → WhatsApp/Drive]  [Compress again with other settings]
    • "Next tool" chips: Protect PDF · Merge PDF · Add page numbers
-   • Soft, skippable Pro / feedback prompt (never blocks the download)
+   • Soft, skippable feedback prompt (never blocks the download)
    • Files are cleared from memory when the tab closes or on "Start over"
 ```
 
@@ -280,7 +261,7 @@ The flow is the same for every tool; only the options step changes.
 
 | ID | Requirement |
 |---|---|
-| F-1 | The download must never be blocked by sign-up, an ad interstitial or a captcha on free local tools. |
+| F-1 | The download must never be blocked by sign-up, an ad interstitial or a captcha. |
 | F-2 | Time from page load to drop zone ready: ≤ 1.5 s on 4G. |
 | F-3 | The options step has a sensible default; a user can go upload → process in 2 clicks. |
 | F-4 | Every error message says what happened and what to do next, in the user's language. |
@@ -289,45 +270,21 @@ The flow is the same for every tool; only the options step changes.
 
 ---
 
-## 7. Free vs Pro
+## 7. Usage limits
 
-### 7.1 Limits
+The limits are the same for every visitor and every tool.
 
-| | **Free** (no account) | **Free** (signed in) | **Pro** |
-|---|---|---|---|
-| Local (🖥️) tools | All, unlimited uses | All, unlimited uses | All, unlimited uses |
-| Max file size: local | 100 MB per file (50 MB on mobile*) | 100 MB | 2 GB (device memory permitting) |
-| Files per batch: local | 20 | 20 | 500 |
-| Server (☁️) tasks | 3 per day | 5 per day | Unlimited (fair use: 1,000/month) |
-| Max file size: server | 25 MB | 25 MB | 1 GB |
-| OCR (local) | 10 pages per task | 20 pages per task | Unlimited |
-| AI tools | 1 per day, 20 pages | 3 per day, 50 pages | 200 per month, 500 pages per doc |
-| Workflows / presets | 1 saved preset (device) | 3 presets (synced) | Unlimited |
-| History | This device only | 7 days (metadata) | 90 days + optional encrypted cloud storage (10 GB, V2) |
-| Ads | Light, non-intrusive, never on the drop zone or download | Same | None |
-| Support | Help centre | Help centre + email | Priority email + WhatsApp (V2) |
+| Limit | Value |
+|---|---|
+| Max file size | 100 MB per file |
+| Max files per job | 20 |
+| Max pages | 500 per PDF |
 
-\*Mobile limits are set dynamically from `navigator.deviceMemory` to avoid tab crashes.
-
-### 7.2 Pricing (India, GST-inclusive; to be validated)
-
-| Plan | Price | Notes |
-|---|---|---|
-| Day pass | ₹19 | For one-off exam/form days; no renewal |
-| Pro monthly | ₹99 / month | UPI AutoPay or card |
-| Pro yearly | ₹799 / year (~₹67/month) | |
-| Student Pro | ₹499 / year | Verified with a college email or ID (V2) |
-| Team (V2) | ₹149 / user / month | Central billing, GST invoice, seat management |
-| International | $4 / month or $36 / year | Shown outside India |
-
-### 7.3 Billing principles (anti-trial-trap)
-
-1. Free tiers never need a card.
-2. If we offer a trial, it never auto-converts to an annual plan. It converts to monthly, at most.
-3. A reminder email/SMS goes out 3 days before every renewal, with a one-tap cancel link.
-4. Cancel is available in the dashboard in ≤ 2 clicks and takes effect at the end of the paid period.
-5. Full refund if requested within 7 days of a charge with no server/AI usage.
-6. A GST invoice is generated automatically for every payment.
+- There is no cap on the number of jobs, and nothing is counted per person.
+- When a file is over a limit, the tool says which limit it is and what to do, before any work starts.
+- A tool may take fewer files when its job needs it, such as one file at a time. It never goes over these limits.
+- In the code, the numbers live only in `web/src/config/limits.ts`. Every tool reads them from there.
+- A low-memory phone may fail below these limits. Tools warn when that is likely (§8.1).
 
 ---
 
@@ -337,11 +294,11 @@ The flow is the same for every tool; only the options step changes.
 
 | Item | Requirement |
 |---|---|
-| Local tools | Limits in §7.1. Process large files in streams/chunks where possible. Warn before a likely out-of-memory crash, based on device memory. |
-| Server tools | Hard limits in §7.1; reject early (before upload) using the client-side size check. |
-| Page count | Up to 2,000 pages per PDF (Pro), 300 (Free) |
+| Local tools | Limits in §7. Process large files in streams/chunks where possible. Warn before a likely out-of-memory crash, based on device memory. |
+| Server tools | The same limits (§7); reject early (before upload) using the client-side size check. |
+| Page count | Up to 500 pages per PDF (§7) |
 | Batch | ZIP downloads for multi-file results; stream the ZIP so memory isn't doubled |
-| Concurrency (server) | Autoscale workers; queue with position shown when busy; free users queued behind Pro at peak |
+| Concurrency (server) | Autoscale workers; queue with position shown when busy; first come, first served |
 
 ### 8.2 Performance and speed targets
 
@@ -368,9 +325,7 @@ The flow is the same for every tool; only the options step changes.
 | Logs | No file names or content in logs or analytics. IP addresses truncated. |
 | Law | Compliant with India's Digital Personal Data Protection Act 2023 and its Rules: consent notice in English and Hindi, a named grievance officer, data-principal rights (access, correction, erasure), breach notification. GDPR-ready for international users. |
 | Analytics and ads | Cookieless or consent-gated analytics. Ads must not get access to file data. Third-party scripts are not loaded on the processing view. A strict CSP. |
-| Accounts | Passwordless (OTP / Google). Optional 2FA (V2). Account deletion is immediate. |
-| Payments | Via an RBI-compliant gateway (Razorpay/Cashfree). No card data on our servers. |
-| Abuse | Rate limiting and bot detection on server tools only (no captchas on local tools). |
+| Abuse | Rate limiting and bot detection on server tools only, the same for everyone (no captchas). This protects the service from abuse and is not a usage quota. |
 | Certifications | ISO 27001 roadmap (V2) for B2B sales; a public security page and a responsible disclosure email at MVP. |
 
 ### 8.4 Accessibility
@@ -395,7 +350,7 @@ The flow is the same for every tool; only the options step changes.
 ### 8.6 Localisation
 
 - MVP: English + Hindi (UI, tool pages, legal). V2: Tamil, Bengali, Marathi, Telugu, Gujarati, Kannada.
-- Indian number and date formats; ₹ prices; IST times.
+- Indian number and date formats; IST times.
 
 ### 8.7 SEO
 
@@ -414,9 +369,9 @@ The flow is the same for every tool; only the options step changes.
 
 | Phase | Timing | Scope |
 |---|---|---|
-| **MVP** | Month 0–3 | Local PDF core (merge, split, compress + target size, organise, rotate, protect/unlock); image core (compress/resize/crop/convert, exam photo maker); image ↔ PDF; camera scan; Hindi UI; PWA; home, tool, hub, blog, how-it-works, legal pages. **No accounts or payments yet.** |
-| **V1** | Month 4–6 | Accounts, dashboard, pricing and UPI billing; Office converters (server); OCR + Indian languages; sign/fill/watermark/page numbers/crop; remove background; passport photo sheet; AI summary |
-| **V2** | Month 7–12 | Workflows, redact, compare, edit text, PDF/A; upscale/cleanup; chat/translate PDF; cloud storage; team plan; API; more languages; native app evaluation |
+| **MVP** | Month 0–3 | Local PDF core (merge, split, compress + target size, organise, rotate, protect/unlock); image core (compress/resize/crop/convert, exam photo maker); image ↔ PDF; camera scan; Hindi UI; PWA; home, tool, hub, blog, how-it-works, legal pages. |
+| **V1** | Month 4–6 | Saved presets on the device; Office converters (server); OCR + Indian languages; sign/fill/watermark/page numbers/crop; remove background; passport photo sheet; AI summary |
+| **V2** | Month 7–12 | Workflows, redact, compare, edit text, PDF/A; upscale/cleanup; chat/translate PDF; more languages; native app evaluation |
 
 ---
 
@@ -427,11 +382,11 @@ The flow is the same for every tool; only the options step changes.
 | Browser memory limits on low-end phones cause crashes on large files | Device-aware limits; chunked processing; offer the server option |
 | Local Office ↔ PDF quality is below server tools | Keep Office conversion on the server until a local engine reaches parity |
 | Exam specs change with each notification | Specs stored as data with a "last verified" date; monitoring alerts; user "report wrong spec" button |
-| Adobe's free India offer sets price expectations at ₹0 | Keep all local tools free with no limits; charge only for server, AI and convenience features |
-| Ad revenue vs the speed/privacy promise | Few, light ads; none on the drop zone or result; Pro removes them; revisit after month 6 |
+| Adobe's free India offer sets price expectations at ₹0 | Every tool is free. Compete on privacy, speed and India-specific tools instead of price |
+| The site earns nothing from visitors, and server and AI tools cost money to run | Keep tools local wherever possible; agree a monthly budget before adding a server tool; see the open question on funding |
 | **Open:** final product name and domain | Founder |
 | **Open:** server region (India-hosted vs EU) and its cost | Engineering |
-| **Open:** do we offer a trial at all, or the day pass only? | Product + growth |
+| **Open:** how running costs are funded, and whether the site shows ads at all | Founder |
 
 ---
 

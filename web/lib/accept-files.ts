@@ -1,3 +1,4 @@
+import { limits, maxFileBytes } from '../src/config/limits';
 import { countFiles } from './format';
 
 export interface FileProblem {
@@ -29,31 +30,45 @@ export function isAccepted(file: Pick<File, 'name' | 'type'>, accept: string): b
   });
 }
 
-export function splitFiles(
-  files: readonly File[],
-  accept: string,
-): { accepted: File[]; rejected: File[] } {
-  const accepted: File[] = [];
-  const rejected: File[] = [];
-  for (const file of files) (isAccepted(file, accept) ? accepted : rejected).push(file);
-  return { accepted, rejected };
+export interface FileCheck {
+  accepted: File[];
+  /** Files of the wrong type. */
+  rejected: File[];
+  /** Files of the right type that are over the size limit. */
+  tooLarge: File[];
 }
 
-/** Names the files that don't match `accept`, for the error message. */
+export function splitFiles(files: readonly File[], accept: string): FileCheck {
+  const check: FileCheck = { accepted: [], rejected: [], tooLarge: [] };
+  for (const file of files) {
+    if (!isAccepted(file, accept)) check.rejected.push(file);
+    else if (file.size > maxFileBytes) check.tooLarge.push(file);
+    else check.accepted.push(file);
+  }
+  return check;
+}
+
+/** Names the files that can't be added and says why. Undefined when every file is fine. */
 export function describeRejected(
-  rejected: readonly File[],
-  accepted: readonly File[],
+  { accepted, rejected, tooLarge }: FileCheck,
   acceptLabel: string,
-): FileProblem {
+): FileProblem | undefined {
+  const refused = [...rejected, ...tooLarge];
+  if (refused.length === 0) return undefined;
+
   const kept = accepted.length > 0 ? ` We kept the other ${countFiles(accepted.length)}.` : '';
-  if (rejected.length === 1) {
+  const sizeRule = `up to ${limits.maxFileMB} MB`;
+  const names = refused.length > 1 ? `${refused.map((file) => file.name).join(', ')}. ` : '';
+  const subject = refused.length === 1 ? refused[0].name : countFiles(refused.length);
+
+  if (rejected.length === 0) {
     return {
-      title: `${rejected[0].name} can't be opened`,
-      message: `Use ${acceptLabel}.${kept}`,
+      title: `${subject} ${refused.length === 1 ? 'is' : 'are'} too large`,
+      message: `${names}Each file can be ${sizeRule}.${kept}`,
     };
   }
   return {
-    title: `${countFiles(rejected.length)} can't be opened`,
-    message: `${rejected.map((file) => file.name).join(', ')}. Use ${acceptLabel}.${kept}`,
+    title: `${subject} can't be opened`,
+    message: `${names}Use ${acceptLabel}${tooLarge.length > 0 ? `, ${sizeRule} each` : ''}.${kept}`,
   };
 }

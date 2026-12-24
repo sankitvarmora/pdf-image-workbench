@@ -1,3 +1,4 @@
+import { ShieldCheck } from 'lucide-react';
 import { HomeDropzone } from '@/components/home/home-dropzone';
 import { ToolSearch } from '@/components/home/tool-search';
 
@@ -27,6 +28,10 @@ export function Hero() {
         </div>
         <div className="min-w-0 xl:col-start-1 xl:row-start-3 xl:pt-8">
           <ToolSearch />
+          <p className="mt-5 flex items-center gap-2.5 font-semibold">
+            <ShieldCheck aria-hidden="true" className="size-6" />
+            All tools free. No signup. Files processed in your browser.
+          </p>
         </div>
       </div>
     </section>

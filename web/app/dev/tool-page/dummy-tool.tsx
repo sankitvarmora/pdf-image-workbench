@@ -24,7 +24,6 @@ export function DummyTool() {
       accept=".pdf,application/pdf"
       acceptLabel="PDF"
       fileNoun="PDFs"
-      maxFiles={8}
       reorderable
       readFile={readFile}
       Options={DummyOptionsFields}

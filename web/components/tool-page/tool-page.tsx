@@ -15,6 +15,7 @@ import { downloadFile } from '@/lib/download';
 import { countFiles } from '@/lib/format';
 import { ToolError, type ProcessFiles, type ToolProgress } from '@/lib/tool-job';
 import type { Tool } from '@/lib/tools';
+import { limits } from '@/src/config/limits';
 
 export interface ToolOptionsProps<Options> {
   value: Options;
@@ -36,7 +37,8 @@ export interface ToolPageProps<Options> {
   acceptLabel: string;
   /** Plural name for the files, such as "PDFs" or "images". */
   fileNoun: string;
-  maxFiles: number;
+  /** Set to 1 for a tool that takes one file. Can't go over the limit for the site. */
+  maxFiles?: number;
   minFiles?: number;
   /** Turn on when the order of the files changes the result. */
   reorderable?: boolean;
@@ -83,7 +85,7 @@ export function ToolPage<Options>({
   accept,
   acceptLabel,
   fileNoun,
-  maxFiles,
+  maxFiles: ownMaxFiles = limits.maxFiles,
   minFiles = 1,
   reorderable = false,
   readFile,
@@ -98,6 +100,7 @@ export function ToolPage<Options>({
   nextTool,
   serverNotice,
 }: ToolPageProps<Options>) {
+  const maxFiles = Math.min(ownMaxFiles, limits.maxFiles);
   const [files, setFiles] = useState<readonly ToolFile[]>([]);
   const [options, setOptions] = useState(defaultOptions);
   const [job, setJob] = useState<Job>(idle);
@@ -118,20 +121,19 @@ export function ToolPage<Options>({
 
   const dismissRemoved = useCallback(() => setRemoved(undefined), []);
 
-  function addFiles(incoming: File[]) {
+  function addFiles(incoming: File[], earlierProblem?: FileProblem) {
     if (incoming.length === 0) return;
-    const { accepted, rejected } = splitFiles(incoming, accept);
+    const check = splitFiles(incoming, accept);
+    const { accepted } = check;
     const added = accepted.slice(0, maxFiles - files.length);
 
-    if (rejected.length > 0) {
-      setProblem(describeRejected(rejected, added, acceptLabel));
-    } else if (added.length < accepted.length) {
+    if (added.length < accepted.length) {
       setProblem({
         title: `${countFiles(accepted.length - added.length)} didn't fit`,
         message: `This tool takes up to ${countFiles(maxFiles)} at a time. We kept the first ${maxFiles}.`,
       });
     } else {
-      setProblem(undefined);
+      setProblem(earlierProblem ?? describeRejected(check, acceptLabel));
     }
 
     const items = added.map((file): ToolFile => {
@@ -150,7 +152,12 @@ export function ToolPage<Options>({
         current.map((item) => (item.id === id ? { ...item, ...change } : item)),
       );
     readFile(file).then(
-      (info) => update({ ...info, status: 'ready' }),
+      (info) =>
+        update(
+          info.pages !== undefined && info.pages > limits.maxPages
+            ? { ...info, status: 'error', error: `Over ${limits.maxPages} pages` }
+            : { ...info, status: 'ready' },
+        ),
       () => update({ status: 'error' }),
     );
   }
@@ -355,7 +362,7 @@ export function ToolPage<Options>({
 /** Says why the main button is off, or nothing if the tool can start. */
 function whyBlocked(files: readonly ToolFile[], minFiles: number): string | undefined {
   if (files.some((item) => item.status === 'error')) {
-    return "Remove the files that can't be read to continue.";
+    return "Remove the files that can't be used to continue.";
   }
   if (files.some((item) => item.status === 'loading')) return 'Reading your files.';
   if (files.length < minFiles) return `Add at least ${countFiles(minFiles)}.`;

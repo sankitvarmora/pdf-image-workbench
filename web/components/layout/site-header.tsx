@@ -8,7 +8,6 @@ import { buttonVariants } from '@/components/ui/button-variants';
 import { navPages } from '@/lib/site';
 
 export function SiteHeader() {
-  const smallButton = buttonVariants({ variant: 'secondary', size: 'sm' });
   return (
     <header className="relative z-30 border-b border-line bg-surface">
       <div className="mx-auto flex h-17 max-w-page items-center px-5 md:px-8 lg:h-19 lg:px-16">
@@ -29,9 +28,6 @@ export function SiteHeader() {
         </nav>
         <div className="ml-auto hidden items-center gap-5 lg:flex">
           <ThemeToggle />
-          <Link href="/login" className={smallButton}>
-            Sign in
-          </Link>
           {/* Hidden on tool pages, which have their own drop zone. Next.js keeps a page you left
               in the document with `display: none`, so that one must not count. */}
           <ChooseFileLink

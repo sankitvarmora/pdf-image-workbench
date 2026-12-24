@@ -10,6 +10,7 @@ Contents: [1 How to use this file](#1-how-to-use-this-file) · [2 Principles](#2
 - Build each component once, with every state listed for it, then reuse it.
 - Support light and dark from the start. Tokens switch by themselves, so `dark:` classes should be rare.
 - Do not fill in anything from [Open decisions](#13-open-decisions) with a guess. Keep the placeholder and ask.
+- The site is free, with no accounts, plans or payments. Some images in `docs/designs/` are older than that decision. Ignore `pricing.png`, `login.png` and `dashboard.png`, and any "Pricing", "Sign in" or Pro part of the others.
 - No framework is assumed. Code samples use React where a sample is needed.
 
 ## 2. Principles
@@ -361,7 +362,7 @@ Use `.heading` for large text that is not a heading in the page outline, such as
 | `text-display` | 72 / 74 | Homepage headline on desktop |
 | `text-h1` | 52 / 56 | Page title |
 | `text-h2` | 36 / 42 | Section title, price, main result |
-| `text-h3` | 26 / 32 | Drop zone title, plan name |
+| `text-h3` | 26 / 32 | Drop zone title |
 | `text-title` | 24 / 30 | Modal and progress titles |
 | `text-h4` | 20 / 26 | Tool card name, mega menu column title |
 | `text-body-lg` | 18 / 28 | Intro text, large button |
@@ -388,7 +389,7 @@ Everything sits on a 4px base. Tailwind's default spacing already matches, so th
 | Label to field to help text | 8px |
 | Between buttons in a group | 12px |
 | Tools grid gap | 20px |
-| Card padding | 24px, or 28px for progress and pricing |
+| Card padding | 24px, or 28px for progress |
 | Drop zone padding | 36px, or 24px below 768px |
 | Between groups on a page | 48–64px |
 | Between large sections | 96px, or 64px below 768px |
@@ -626,7 +627,7 @@ One `surface` card, 28px padding, `rounded-md`, that changes in place. Header: 5
 
 ### Navbar and mega menu
 
-`surface` bar with a 1px `line` bottom border, about 76px tall. Left: logo, then Tools, Pricing, Privacy, Help. Right: theme button, "Sign in" (small secondary), "Choose a file" (small primary).
+`surface` bar with a 1px `line` bottom border, about 76px tall. Left: logo, then Tools, Privacy, Help. Right: theme button, "Choose a file" (small primary).
 
 - Links are 48px tall and 600 weight. Hover has a `sunken` fill. Open has a 3px `primary` underline and `chevron-up`.
 - Tools loading shows a spinner in place of the chevron. Its error state shows `rotate-cw` and `error` text.
@@ -635,25 +636,11 @@ One `surface` card, 28px padding, `rounded-md`, that changes in place. Header: 5
 - The bottom strip is `sunken`, with "Find a tool" search on the left and "See all 20 tools" on the right. Take the number from the catalog.
 - Open on click, not hover. Escape or an outside click closes it, and focus returns to Tools. Use a `<nav>` with lists of links, not `role="menu"`.
 
-**Phone menu** (below 1024px): a full-screen `surface` panel. Logo and a 48px close button at the top. Each category is a 60px accordion row, with the open one filled in its category color. Pricing, Privacy and Help come next, with "Sign in" and "Choose a file" at the bottom. Lock page scroll and keep focus inside while it is open.
+**Phone menu** (below 1024px): a full-screen `surface` panel. Logo and a 48px close button at the top. Each category is a 60px accordion row, with the open one filled in its category color. Privacy and Help come next, with "Choose a file" at the bottom. Lock page scroll and keep focus inside while it is open.
 
 ### Footer
 
-`footer` background in both modes, with a `footer-line` outline in dark mode. Logo and the promise "Your files stay on your device." on the left, with "your device." on a `marker` highlight that does not break across lines. Then five link columns: the four categories and Papertuck (Pricing, Privacy, Terms, Help, Contact). Links are `footer-muted`, at least 44px tall, and turn `on-footer` on hover. The bottom row has the copyright line and a language picker.
-
-### Pricing card
-
-`surface` card, 28px padding, `rounded-md`. Plan name in `text-h3` with a `marker` label, price in `.heading text-h2`, "per month", divider, feature list with `success` checks, full-width button, one note.
-
-| State | Rule |
-|---|---|
-| Hover | 2px `ink` border |
-| Active plan | 2px `primary` border. The button becomes "Your plan" with a check: `primary-tint` fill, `primary` text and border. The note shows the renewal date |
-| Disabled | `disabled` fill, no `marker` label, "Not in your region" |
-| Loading | Button shows "Opening checkout" |
-| Error | 2px `error` border, "Try again", and a note saying whether the person was charged |
-
-Only the button is clickable, not the whole card. Say "You weren't charged." only when the payment provider confirms it.
+`footer` background in both modes, with a `footer-line` outline in dark mode. Logo and the promise "Your files stay on your device." on the left, with "your device." on a `marker` highlight that does not break across lines. Then five link columns: the four categories and Papertuck (Privacy, Terms, Help, Contact). Links are `footer-muted`, at least 44px tall, and turn `on-footer` on hover. The bottom row has the copyright line and a language picker.
 
 ### Toast
 
@@ -730,11 +717,9 @@ Ask before filling these in.
 
 | Item | Status |
 |---|---|
-| Pro price, third Pro feature, renewal date | Placeholders: `[YOUR PRICE]`, `[YOUR PRO FEATURE]`, `[RENEWAL DATE]` |
-| What Pro includes, and monthly billing | Assumed in the design, not confirmed |
 | The list of 20 tools | Proposed, not confirmed |
 | Whether AI tools run in the browser or on a server | Undecided. It decides the privacy wording |
-| File size limits | Undecided |
+| How running costs are funded, and whether the site shows ads | Undecided. This file says no ads (section 2) |
 | The name Papertuck | Domain and trademark not checked |
 | Framework | Not chosen |
 

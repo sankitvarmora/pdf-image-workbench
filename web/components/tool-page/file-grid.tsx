@@ -28,6 +28,8 @@ export interface ToolFile {
   id: string;
   file: File;
   status: 'loading' | 'ready' | 'error';
+  /** Why the file can't be used, when it isn't damaged. */
+  error?: string;
   pages?: number;
   preview?: Blob;
 }
@@ -197,6 +199,7 @@ function Thumbnail({
       name={file.name}
       details={pages === undefined ? size : `${countPages(pages)}, ${size}`}
       state={dragging ? 'dragging' : status === 'ready' ? 'default' : status}
+      errorLabel={item.error}
       kind={file.type.startsWith('image/') ? 'image' : 'pdf'}
       position={position}
       onRemove={onRemove}

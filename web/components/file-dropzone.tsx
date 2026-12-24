@@ -20,8 +20,11 @@ interface FileDropzoneProps {
   accept: string;
   /** Accepted types in words, such as "PDF, JPG, PNG or HEIC". */
   acceptLabel: string;
-  /** Gets the files that match `accept`. The rest are listed in the error state. */
-  onFiles: (files: File[]) => void;
+  /**
+   * Gets the files that match `accept` and the size limit. `problem` names the rest, for a
+   * page that replaces the drop zone once it has files.
+   */
+  onFiles: (files: File[], problem?: FileProblem) => void;
   multiple?: boolean;
   title?: string;
   /** The line under the title. Defaults to the accepted types. */
@@ -84,12 +87,11 @@ export function FileDropzone({
       });
       return;
     }
-    const { accepted, rejected } = splitFiles(files, accept);
-    setOwnError(
-      rejected.length > 0 ? describeRejected(rejected, accepted, acceptLabel) : undefined,
-    );
+    const check = splitFiles(files, accept);
+    const problem = describeRejected(check, acceptLabel);
+    setOwnError(problem);
     if (error) onDismissError?.();
-    if (accepted.length > 0) onFiles(accepted);
+    if (check.accepted.length > 0) onFiles(check.accepted, problem);
   }
 
   function endDrag() {
