@@ -18,6 +18,7 @@ pnpm-debug.log*
 
 # Go
 bin/
+/api/api
 vendor/
 *.exe
 *.exe~

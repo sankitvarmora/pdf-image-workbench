@@ -1,0 +1,128 @@
+/* Mirrors docs/DESIGN.md section 3. Change the design doc first, then this file. */
+:root {
+  color-scheme: light;
+
+  /* Surfaces */
+  --pt-page: #f5f6f8;
+  --pt-surface: #ffffff;
+  --pt-sunken: #eaecf0;
+
+  /* Lines */
+  --pt-line: #d5d9e0; /* decorative borders and dividers */
+  --pt-control: #828a9a; /* borders of inputs and secondary buttons */
+
+  /* Text */
+  --pt-ink: #0d1017;
+  --pt-ink-muted: #454c5b;
+
+  /* Primary: cobalt */
+  --pt-primary: #1a35e0;
+  --pt-primary-hover: #1227b0;
+  --pt-primary-active: #0b1a7d;
+  --pt-on-primary: #ffffff;
+  --pt-primary-wash: #f4f5fd; /* drop zone hover */
+  --pt-primary-tint: #eaedfc; /* ghost hover, selected option */
+  --pt-primary-tint-strong: #d1d7f9; /* ghost active, slider hover halo */
+  --pt-primary-halo: #b6bef5; /* slider active halo */
+
+  /* Secondary: marker */
+  --pt-marker: #ddf45b;
+  --pt-on-marker: #0d1017;
+
+  /* Disabled */
+  --pt-disabled: #eaecf0;
+  --pt-disabled-line: #b1b7c3;
+  --pt-disabled-ink: #5d6576;
+
+  /* Status */
+  --pt-success: #1d7a34;
+  --pt-success-tint: #e8f2eb;
+  --pt-warning: #806000;
+  --pt-warning-tint: #f2efe6;
+  --pt-error: #c41a1a;
+  --pt-error-tint: #f9e8e8;
+  --pt-error-wash: #fbf1f1; /* drop zone error */
+  --pt-on-status: #ffffff;
+
+  /* Tool categories */
+  --pt-pdf: #b8145a;
+  --pt-pdf-tint: #f9ecf2;
+  --pt-pdf-tint-strong: #f1d0de;
+  --pt-image: #08716c;
+  --pt-image-tint: #ebf4f3;
+  --pt-image-tint-strong: #cee3e2;
+  --pt-convert: #a8470a;
+  --pt-convert-tint: #f8f0eb;
+  --pt-convert-tint-strong: #eedace;
+  --pt-ai: #6a1fc7;
+  --pt-ai-tint: #f3edfb;
+  --pt-ai-tint-strong: #e1d2f4;
+  --pt-on-category: #ffffff;
+
+  /* The same in both modes */
+  --pt-drag: #1a35e0; /* drop zone while dragging */
+  --pt-on-drag: #ffffff;
+  --pt-footer: #0d1017;
+  --pt-on-footer: #ffffff;
+  --pt-footer-muted: #b1b7c3;
+  --pt-footer-line: #454c5b;
+
+  /* Layers */
+  --pt-scrim: rgba(13, 16, 23, 0.62);
+  --pt-shadow-overlay: 0 0 0 1px #0d1017, 0 16px 40px rgba(13, 16, 23, 0.16);
+  --pt-shadow-drag: 0 0 0 1px #1a35e0, 0 16px 40px rgba(13, 16, 23, 0.16);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --pt-page: #0d1017;
+  --pt-surface: #1a1e28;
+  --pt-sunken: #2e3441;
+
+  --pt-line: #454c5b;
+  --pt-control: #828a9a;
+
+  --pt-ink: #f5f6f8;
+  --pt-ink-muted: #b1b7c3;
+
+  --pt-primary: #9aabff;
+  --pt-primary-hover: #bac5ff;
+  --pt-primary-active: #7f92f7;
+  --pt-on-primary: #0d1017;
+  --pt-primary-wash: #202533;
+  --pt-primary-tint: #31374f;
+  --pt-primary-tint-strong: #39405c;
+  --pt-primary-halo: #434b6d;
+
+  --pt-disabled: #2e3441;
+  --pt-disabled-line: #5d6576;
+  --pt-disabled-ink: #a0a7b5;
+
+  --pt-success: #73d68a;
+  --pt-success-tint: #283b38;
+  --pt-warning: #ebcb4b;
+  --pt-warning-tint: #3b3a2e;
+  --pt-error: #ff9a94;
+  --pt-error-tint: #3f3239;
+  --pt-error-wash: #28252e;
+  --pt-on-status: #0d1017;
+
+  --pt-pdf: #ff8ab9;
+  --pt-pdf-tint: #2c2734;
+  --pt-pdf-tint-strong: #483445;
+  --pt-image: #54d3c8;
+  --pt-image-tint: #1f2c35;
+  --pt-image-tint-strong: #264248;
+  --pt-convert: #ffac75;
+  --pt-convert-tint: #2c292e;
+  --pt-convert-tint-strong: #483a37;
+  --pt-ai: #c6a1ff;
+  --pt-ai-tint: #282839;
+  --pt-ai-tint-strong: #3c3853;
+  --pt-on-category: #0d1017;
+
+  --pt-scrim: rgba(0, 0, 0, 0.62);
+  --pt-shadow-overlay: 0 0 0 1px #5d6576, 0 16px 40px rgba(0, 0, 0, 0.5);
+  --pt-shadow-drag: 0 0 0 1px #9aabff, 0 16px 40px rgba(0, 0, 0, 0.5);
+}

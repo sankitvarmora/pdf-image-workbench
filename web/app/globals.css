@@ -1,0 +1,46 @@
+@import 'tailwindcss';
+@import '../styles/tokens.css';
+@config '../tailwind.config.js';
+
+@layer base {
+  body {
+    background: var(--pt-page);
+    color: var(--pt-ink);
+    font-family: 'IBM Plex Sans Variable', 'IBM Plex Sans', Arial, sans-serif;
+    font-size: 1rem;
+    line-height: 1.5;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  .heading {
+    font-family: 'Archivo Variable', Archivo, Arial, sans-serif;
+    font-weight: 650;
+    font-stretch: 120%;
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--pt-primary);
+    outline-offset: 3px;
+  }
+
+  .lucide {
+    stroke-width: 1.5;
+    stroke-linecap: square;
+    stroke-linejoin: miter;
+    flex: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
