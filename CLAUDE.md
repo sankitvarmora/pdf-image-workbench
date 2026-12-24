@@ -57,7 +57,7 @@ web/
 - Merge classes with `cn()` from `@/lib/utils`. It knows our custom font sizes and shadows, so add new ones to it.
 - Theme: `lib/theme.ts` sets `data-theme` on `<html>` before first paint and saves the choice in `localStorage`.
 - shadcn/ui: generated components use class names we don't have (`bg-background`, `rounded-xl`, `text-sm`). Restyle each one to its `DESIGN.md` section, with every state, before using it.
-- Links that look like buttons: put `buttonVariants()` on a `<Link>`.
+- Links that look like buttons: put `buttonVariants()` from `@/components/ui/button-variants` on a `<Link>`.
 - Self-host fonts, scripts and engines. Never send file names or contents anywhere.
 
 ### Go
@@ -83,6 +83,7 @@ In `/web`:
 | `npm test` | Vitest |
 | `npm run build` | Production build |
 | `npm start` | Serve the production build |
+| `npx shadcn@latest add <name>` | Add a shadcn/ui component, then restyle it |
 | `npm run format` | Prettier, writes changes |
 | `npm run format:check` | Prettier, check only |
 
