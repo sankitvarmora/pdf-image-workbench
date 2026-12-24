@@ -72,6 +72,244 @@ export const toolContent: Readonly<Record<string, ToolContent | undefined>> = {
       ],
     },
   },
+  'word-to-pdf': {
+    seo: {
+      title: 'Word to PDF, free with no sign-up',
+      description:
+        'Turn DOCX and DOC files into PDFs. Free, with no sign-up. Your file is converted on our server and deleted after 1 hour.',
+    },
+    howTo: {
+      title: 'How to turn a Word file into a PDF',
+      steps: [
+        {
+          title: 'Add your file',
+          text: 'Drop a Word file on the page, or choose it from your computer or phone.',
+        },
+        {
+          title: 'Press the button',
+          text: 'Your file is uploaded to our server and converted there.',
+        },
+        { title: 'Wait a moment', text: 'Most files take a few seconds after the upload.' },
+        { title: 'Download the PDF', text: 'Save your new PDF. Your original doesn’t change.' },
+      ],
+    },
+    faq: {
+      title: 'Questions about Word to PDF',
+      items: [
+        {
+          question: 'Is my file safe?',
+          answer:
+            'Yes. Your file goes to our server only to make the PDF, and it’s deleted after 1 hour. If you cancel, it’s deleted right away.',
+        },
+        {
+          question: 'Will it look the same?',
+          answer:
+            'Usually very close. We don’t have every font, so a file with a rare font can look a little different.',
+        },
+        {
+          question: 'Does it work with Hindi?',
+          answer:
+            'Yes. Hindi and other Indian scripts are kept, as long as the file uses normal Unicode text. Old fonts such as Kruti Dev aren’t supported.',
+        },
+        {
+          question: 'Can I convert a file with a password?',
+          answer: 'No. Remove the password first, then add the file again.',
+        },
+      ],
+    },
+  },
+  'excel-to-pdf': {
+    seo: {
+      title: 'Excel to PDF, free with no sign-up',
+      description:
+        'Turn XLSX and XLS files into PDFs. Free, with no sign-up. Your file is converted on our server and deleted after 1 hour.',
+    },
+    howTo: {
+      title: 'How to turn an Excel file into a PDF',
+      steps: [
+        {
+          title: 'Add your file',
+          text: 'Drop an Excel file on the page, or choose it from your computer or phone.',
+        },
+        {
+          title: 'Press the button',
+          text: 'Your file is uploaded to our server and converted there.',
+        },
+        { title: 'Wait a moment', text: 'Most files take a few seconds after the upload.' },
+        { title: 'Download the PDF', text: 'Save your new PDF. Your original doesn’t change.' },
+      ],
+    },
+    faq: {
+      title: 'Questions about Excel to PDF',
+      items: [
+        {
+          question: 'Is my file safe?',
+          answer:
+            'Yes. Your file goes to our server only to make the PDF, and it’s deleted after 1 hour. If you cancel, it’s deleted right away.',
+        },
+        {
+          question: 'Will it look the same?',
+          answer:
+            'Usually very close. We don’t have every font, so a file with a rare font can look a little different.',
+        },
+        {
+          question: 'Why is my sheet split over several pages?',
+          answer:
+            'The PDF follows the print settings in your file. In Excel, set the page to landscape or “Fit to 1 page wide”, save, then convert it again.',
+        },
+        {
+          question: 'Can I convert a file with a password?',
+          answer: 'No. Remove the password first, then add the file again.',
+        },
+      ],
+    },
+  },
+  'powerpoint-to-pdf': {
+    seo: {
+      title: 'PowerPoint to PDF, free with no sign-up',
+      description:
+        'Turn PPTX and PPT files into PDFs. Free, with no sign-up. Your file is converted on our server and deleted after 1 hour.',
+    },
+    howTo: {
+      title: 'How to turn a presentation into a PDF',
+      steps: [
+        {
+          title: 'Add your file',
+          text: 'Drop a presentation on the page, or choose it from your computer or phone.',
+        },
+        {
+          title: 'Press the button',
+          text: 'Your file is uploaded to our server and converted there.',
+        },
+        { title: 'Wait a moment', text: 'Most files take a few seconds after the upload.' },
+        { title: 'Download the PDF', text: 'Save your new PDF. Your original doesn’t change.' },
+      ],
+    },
+    faq: {
+      title: 'Questions about PowerPoint to PDF',
+      items: [
+        {
+          question: 'Is my file safe?',
+          answer:
+            'Yes. Your file goes to our server only to make the PDF, and it’s deleted after 1 hour. If you cancel, it’s deleted right away.',
+        },
+        {
+          question: 'Will it look the same?',
+          answer:
+            'Usually very close. We don’t have every font, so a file with a rare font can look a little different.',
+        },
+        {
+          question: 'What happens to animations?',
+          answer:
+            'They don’t move in a PDF. Each slide becomes one page, with everything on it visible.',
+        },
+        {
+          question: 'Can I convert a file with a password?',
+          answer: 'No. Remove the password first, then add the file again.',
+        },
+      ],
+    },
+  },
+  'pdf-to-word': {
+    seo: {
+      title: 'PDF to Word, free with no sign-up',
+      description:
+        'Turn a PDF into a Word file you can edit. Free, with no sign-up. Your file is converted on our server and deleted after 1 hour.',
+    },
+    howTo: {
+      title: 'How to turn a PDF into a Word file',
+      steps: [
+        {
+          title: 'Add your PDF',
+          text: 'Drop it on the page, or choose it from your computer or phone.',
+        },
+        {
+          title: 'Press the button',
+          text: 'Your PDF is uploaded to our server and converted there.',
+        },
+        { title: 'Wait a moment', text: 'Most files take a few seconds after the upload.' },
+        {
+          title: 'Download the Word file',
+          text: 'Open it in Word or Google Docs and make your changes.',
+        },
+      ],
+    },
+    faq: {
+      title: 'Questions about PDF to Word',
+      items: [
+        {
+          question: 'Is my file safe?',
+          answer:
+            'Yes. Your file goes to our server only to make the Word file, and it’s deleted after 1 hour. If you cancel, it’s deleted right away.',
+        },
+        {
+          question: 'How good is the result?',
+          answer:
+            'Pages look close to the PDF, but each line of text is in a box of its own. That’s fine for small changes. For a big rewrite, copying the text may be easier.',
+        },
+        {
+          question: 'Does it work with Hindi?',
+          answer:
+            'Not well. Hindi and other Indian scripts often come out with letters in the wrong order, so check the text before you use it.',
+        },
+        {
+          question: 'Can I convert a scan?',
+          answer:
+            'The pages come out as pictures, so you can’t edit the words. Use OCR PDF to get the text from a scan.',
+        },
+      ],
+    },
+  },
+  'ocr-pdf': {
+    seo: {
+      title: 'OCR PDF in Hindi and English, free',
+      description:
+        'Turn a scanned PDF into one you can search and copy from, in Hindi and English. Free, with no sign-up. Your file is read on our server and deleted after 1 hour.',
+    },
+    howTo: {
+      title: 'How to make a scan searchable',
+      steps: [
+        {
+          title: 'Add your scan',
+          text: 'Drop a scanned PDF on the page, or choose it from your computer or phone.',
+        },
+        {
+          title: 'Choose the language',
+          text: 'Pick English, Hindi or both. One language gives a better result.',
+        },
+        {
+          title: 'Press the button',
+          text: 'Your PDF is uploaded to our server and read there. Long scans take a few minutes.',
+        },
+        { title: 'Download the file', text: 'Save a PDF you can search, or just the text.' },
+      ],
+    },
+    faq: {
+      title: 'Questions about OCR',
+      items: [
+        {
+          question: 'Is my file safe?',
+          answer:
+            'Yes. Your file goes to our server only to read the words, and it’s deleted after 1 hour. If you cancel, it’s deleted right away.',
+        },
+        {
+          question: 'How accurate is it?',
+          answer:
+            'Clear, printed pages work best. Handwriting, blurred photos and small numbers often have mistakes, so check anything important.',
+        },
+        {
+          question: 'Does the PDF look different?',
+          answer:
+            'No. The pages stay as they are. The words are added on top, where you can’t see them but can select and search them.',
+        },
+        {
+          question: 'How long does it take?',
+          answer:
+            'It depends on the number of pages and how busy our server is. Keep the page open until it’s done.',
+        },
+      ],
+    },
+  },
 };
 
 /** The page title and description of a live tool, for its `page.tsx`. */

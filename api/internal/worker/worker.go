@@ -4,12 +4,14 @@ package worker
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"os"
 	"path/filepath"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"time"
 
 	"github.com/sankitvarmora/pdf-image-workbench/api/internal/config"
@@ -45,6 +47,11 @@ type Worker struct {
 	JobTimeout  time.Duration
 	Concurrency int
 	WorkDir     string
+
+	// Engine is the queue to take jobs from.
+	Engine string
+	// Sandbox is the socket of the container that runs the tools. Without it, they run here.
+	Sandbox string
 }
 
 // Run works until ctx ends. Then it lets running jobs finish, for a short time.
@@ -102,7 +109,7 @@ func every(ctx context.Context, interval time.Duration, run func()) {
 
 // RunNext runs one job. It returns false when none waits.
 func (w *Worker) RunNext(ctx context.Context) bool {
-	job, found, err := w.Jobs.Claim(ctx, lease)
+	job, found, err := w.Jobs.Claim(ctx, w.Engine, lease)
 	if err != nil {
 		if ctx.Err() == nil {
 			slog.Error("claim job", "error", err)
@@ -160,7 +167,11 @@ func (w *Worker) run(ctx context.Context, job jobs.Job) {
 		err = w.Jobs.Fail(endCtx, job, failure)
 	}
 	if errors.Is(err, jobs.ErrLost) {
-		log.Warn("another worker has the job, or it expired")
+		log.Info("another worker has the job, or it was deleted")
+		// A deleted job has no other worker, and its result may have been saved just now.
+		if _, err := w.Jobs.Get(endCtx, job.ID); errors.Is(err, jobs.ErrNotFound) {
+			w.logError(log, storage.DeletePrefix(endCtx, w.Storage, job.Prefix()))
+		}
 		return
 	}
 	if err != nil {
@@ -224,7 +235,7 @@ func (w *Worker) process(ctx context.Context, job jobs.Job, progress func(int)) 
 	if err := w.runTool(ctx, dir, job, func(percent int) { progress(10 + percent*8/10) }); err != nil {
 		return err
 	}
-	return w.save(ctx, job, tool, filepath.Join(dir, outputFile))
+	return w.save(ctx, job, tool, dir)
 }
 
 // fetch downloads a file and scans it.
@@ -243,15 +254,29 @@ func (w *Worker) fetch(ctx context.Context, key, path string) error {
 	return w.Scanner.Scan(ctx, file)
 }
 
-func (w *Worker) save(ctx context.Context, job jobs.Job, tool tools.Tool, path string) error {
-	file, err := os.Open(path)
+// save uploads the result. A tool may have been taken over by a bad file, so the result
+// must be a plain file in the job's directory, not a link to one of ours.
+func (w *Worker) save(ctx context.Context, job jobs.Job, tool tools.Tool, dir string) error {
+	root, err := os.OpenRoot(w.WorkDir)
 	if err != nil {
 		return err
+	}
+	defer root.Close()
+	path := filepath.Join(filepath.Base(dir), outputFile)
+	// Without O_NONBLOCK, opening a pipe would wait for ever.
+	file, err := root.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		// The tool said it was done, so another try won't help.
+		return fmt.Errorf("%w: open result: %w", jobs.Failure{Code: jobs.CodeInternal}, err)
 	}
 	defer file.Close()
 	info, err := file.Stat()
 	if err != nil {
 		return err
 	}
-	return w.Storage.Put(ctx, job.OutputKey(), file, info.Size(), tool.OutputType)
+	if !info.Mode().IsRegular() {
+		return jobs.Failure{Code: jobs.CodeInternal}
+	}
+	_, contentType := tool.Output(job.Options)
+	return w.Storage.Put(ctx, job.OutputKey(), file, info.Size(), contentType)
 }

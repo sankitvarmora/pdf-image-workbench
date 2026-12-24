@@ -8,11 +8,12 @@ export const homeFaq: readonly FaqItem[] = [
   {
     question: 'Are my files uploaded anywhere?',
     answer:
-      'No. The tools run inside your browser, so your files stay on your device the whole time.',
+      'It depends on the tool. Some, such as Merge PDF, run inside your browser, so your files stay on your device. Others, such as PDF to Word, need our server. They say so before you choose a file.',
   },
   {
     question: 'When are my files deleted?',
-    answer: 'Close the tab and your files are cleared from the page. We have no copy to delete.',
+    answer:
+      'Close the tab and your files are cleared from the page. Files that a tool sent to our server are deleted after 1 hour.',
   },
   {
     question: 'Do I need an account?',
@@ -20,7 +21,7 @@ export const homeFaq: readonly FaqItem[] = [
   },
   {
     question: 'Which files can I use?',
-    answer: 'PDF, JPG, PNG and HEIC. Each tool lists the types it opens.',
+    answer: 'PDF, Word, Excel, PowerPoint, JPG, PNG and HEIC. Each tool lists the types it opens.',
   },
   {
     question: 'Is there a file size limit?',

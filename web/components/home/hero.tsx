@@ -15,12 +15,12 @@ export function Hero() {
             images fast,
             <br />
             <span className="-mx-2 inline-block bg-marker px-2 leading-10 text-on-marker md:leading-14">
-              with no uploads
+              with no signup
             </span>
           </h1>
           <p className="mt-5 max-w-lg text-body-lg text-pretty md:mt-7">
-            Every tool runs in your browser, so your files stay with you. There’s no account to
-            make.
+            When a tool can run in your browser, your files stay with you. The ones that need our
+            server tell you first.
           </p>
         </div>
         <div className="min-w-0 xl:col-start-2 xl:row-span-4 xl:row-start-1">
@@ -30,7 +30,7 @@ export function Hero() {
           <ToolSearch />
           <p className="mt-5 flex items-center gap-2.5 font-semibold">
             <ShieldCheck aria-hidden="true" className="size-6" />
-            All tools free. No signup. Files processed in your browser.
+            All tools free. No account. The same for everyone.
           </p>
         </div>
       </div>

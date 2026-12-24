@@ -642,7 +642,7 @@ One `surface` card, 28px padding, `rounded-md`, that changes in place. Header: 5
 
 ### Footer
 
-`footer` background in both modes, with a `footer-line` outline in dark mode. Logo and the promise "Your files stay on your device." on the left, with "your device." on a `marker` highlight that does not break across lines. Then five link columns: the four categories and Papertuck (Privacy, Terms, Help, Contact). Links are `footer-muted`, at least 44px tall, and turn `on-footer` on hover. The bottom row has the copyright line and a language picker.
+`footer` background in both modes, with a `footer-line` outline in dark mode. Logo and the line "Always know where your files go." on the left, with "your files go." on a `marker` highlight that does not break across lines. Then five link columns: the four categories and Papertuck (Privacy, Terms, Help, Contact). Links are `footer-muted`, at least 44px tall, and turn `on-footer` on hover. The bottom row has the copyright line and a language picker.
 
 ### Toast
 
@@ -681,12 +681,16 @@ Keep this list in one data file that feeds the tools grid, mega menu, phone menu
 | `pdf` | Compress PDF | `minimize-2` | Make a PDF smaller to send |
 | `pdf` | Sign PDF | `signature` | Add your signature to a page * |
 | `pdf` | Protect PDF | `lock` | Lock a PDF with a password * |
+| `pdf` | OCR PDF | `scan-search` | Make a scan easy to search * |
 | `image` | Crop image | `crop` | Trim the edges of a picture |
 | `image` | Resize image | `scaling` | Set an exact width and height |
 | `image` | Compress image | `minimize-2` | Make a picture smaller to send * |
 | `image` | Rotate image | `rotate-cw` | Turn a picture the right way up * |
 | `image` | Add watermark | `stamp` | Put your name on a picture * |
 | `convert` | PDF to Word | `file-type` | Turn a PDF into an editable file |
+| `convert` | Word to PDF | `file-text` | Save a Word file as a PDF * |
+| `convert` | Excel to PDF | `file-spreadsheet` | Save a spreadsheet as a PDF * |
+| `convert` | PowerPoint to PDF | `presentation` | Save your slides as a PDF * |
 | `convert` | PDF to JPG | `file-image` | Save each page as a picture * |
 | `convert` | JPG to PDF | `images` | Put your pictures in one PDF * |
 | `convert` | HEIC to JPG | `image-down` | Open iPhone photos anywhere |
@@ -710,7 +714,8 @@ Category icons: PDF `file-text`, Image `image`, Convert `arrow-right-left`, AI `
 
 - Show those lines only on tools that run fully in the browser.
 - If a tool sends a file to a server, say so before the file is chosen. State what is sent, where, and when it is deleted.
-- A page-wide claim, such as the footer line, is allowed only if every tool runs in the browser.
+- A page-wide claim, such as the footer line, must be true for every live tool. Some use our server, so the home page and footer say "You always know where your files go", never "Your files stay on your device" or "no uploads". Don't write "most tools" until it is true of the live ones.
+- A server tool shows "This tool uploads your file to our server. We delete it after 1 hour." in its header and again under its button.
 - Do not add analytics, fonts or scripts that send file names or contents anywhere.
 
 ## 13. Open decisions

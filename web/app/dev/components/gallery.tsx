@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Toggle } from '@/components/ui/toggle';
+import { serverSteps } from '@/lib/server-job';
 import { tools } from '@/lib/tools';
 
 const noop = () => {};
@@ -121,6 +122,15 @@ export function Gallery() {
           title="Compressing"
           fileName="No real percentage"
           steps={steps}
+          currentStep={0}
+          onCancel={noop}
+        />
+        <ProgressState
+          status="processing"
+          title="Uploading"
+          fileName="Tool on our server"
+          percent={35}
+          steps={serverSteps('Converting to PDF')}
           currentStep={0}
           onCancel={noop}
         />

@@ -46,6 +46,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /jobs", s.limitRate("jobs", s.JobRate, limitUploads(uploads, s.handleCreateJob)))
 	mux.Handle("GET /jobs/{id}", s.limitRate("reads", s.ReadRate, s.handleGetJob))
 	mux.Handle("GET /jobs/{id}/download", s.limitRate("reads", s.ReadRate, s.handleDownload))
+	mux.Handle("DELETE /jobs/{id}", s.limitRate("reads", s.ReadRate, s.handleDelete))
 	return s.allowOrigins(mux)
 }
 

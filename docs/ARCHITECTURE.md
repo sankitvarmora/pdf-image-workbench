@@ -30,7 +30,7 @@ The site is free for everyone, with no accounts, plans or payments, so nothing h
               │ Vercel (Next.js, SSG/ISR)    │    │ DigitalOcean BLR1 (Bangalore)                  │
               │ Cloudflare DNS/WAF           │    │  Load balancer → Go API (stateless, ×2)        │
               │ Cloudflare R2 + CDN:         │    │  Go workers (queue in Redis/Valkey)            │
-              │  WASM engines, ML models,    │    │  Gotenberg (LibreOffice + Chromium), internal  │
+              │  WASM engines, ML models,    │    │  Sandboxes: LibreOffice, Tesseract (no network)│
               │  OCR language data           │    │  OCR/structure worker (Python, V1/V2)          │
               └──────────────────────────────┘    │  Managed PostgreSQL (+ pgvector)               │
                                                   │  Spaces (S3): job files, auto-deleted ≤ 1 h    │
@@ -48,7 +48,7 @@ The site is free for everyone, with no accounts, plans or payments, so nothing h
 | D2 | Engines run in **Web Workers** behind one `Engine` interface | Keeps the UI responsive (INP ≤ 200 ms). Engines can be swapped without UI changes. |
 | D3 | Engines and models are served from **R2 + CDN**, not Vercel | Large, immutable files. Avoids Vercel bandwidth overage. Cached forever by the service worker. |
 | D4 | One **tool registry** (TypeScript, exported as JSON for Go) | Single source of truth for slugs, categories, processing mode and release. |
-| D5 | Go monolith (API + workers from one codebase, two binaries) | Simple to run and deploy. Split later only if needed. |
+| D5 | Go monolith (API + workers from one codebase, three binaries: API, worker, sandbox) | Simple to run and deploy. Split later only if needed. |
 | D6 | Queue and job state in **Redis** (Valkey), not Postgres | Jobs live for an hour at most, and Redis deletes them by itself. The same Redis holds the rate limits. Server tools then need no database. |
 | D7 | Uploads go **through the API**, downloads come straight from object storage by signed URL | One request makes a job, and a file is checked before it is stored. The cost is that the API carries the uploads. |
 | D8 | Host the backend in **India (Bangalore)** | Latency for Indian users; data-residency story for privacy-conscious offices. |
@@ -106,7 +106,9 @@ All licences must be re-checked by the licence CI job (§3.3) whenever versions 
 |---|---|---|---|
 | **pdfcpu** (Go library) | Server-side merge/split/encrypt/validate, fallback for big files | Apache-2.0 | Native Go, no CGO |
 | **qpdf** CLI | Repair / decrypt fallback | Apache-2.0 | |
-| **Gotenberg** (Docker) | HTTP API over **LibreOffice** (Office → PDF) and **Chromium** (HTML/URL → PDF) | MIT (LibreOffice: MPL-2.0; Chromium: BSD-3) | Internal network only |
+| **LibreOffice** headless | Office → PDF, PDF → Word | MPL-2.0 | In a sandbox of our own (§8.2), not Gotenberg |
+| **Tesseract** with **Poppler** | OCR in English and Hindi | Apache-2.0; Poppler GPL-2.0, run as a separate program | In a sandbox (§8.2) |
+| **Gotenberg** (Docker) | HTTP API over **Chromium** (HTML/URL → PDF) | MIT (Chromium: BSD-3) | Internal network only. Not built |
 | **libvips** via **govips** | Server image ops (fallbacks, thumbnails) | libvips LGPL-2.1 (dynamically linked), govips MIT | Dynamic linking keeps us LGPL-compliant |
 | **onnxruntime** + **onnxruntime_go** | Server inference (background removal fallback, inpainting) | MIT / MIT | |
 | **excelize** | Write XLSX (tables → Excel) | BSD-3-Clause | |
@@ -169,10 +171,11 @@ All licences must be re-checked by the licence CI job (§3.3) whenever versions 
 | JPG/PNG/WebP/HEIC → PDF | MVP | 🖥️ | Decode → embed (JPEG passthrough without re-encode where possible) | pdf-lib, jSquash. **HEIC:** see note below |
 | PDF → JPG/PNG | MVP | 🖥️ | Render at chosen DPI → encode → ZIP | PDF.js, jSquash, fflate |
 | Image format converter | MVP | 🖥️ | JPG ↔ PNG ↔ WebP ↔ AVIF; HEIC → JPG | jSquash (AVIF via libaom, BSD-2) |
-| Word → PDF | V1 | ☁️ | Gotenberg `/forms/libreoffice/convert`; Indic fonts installed in the image | Gotenberg (MIT), LibreOffice (MPL-2.0), Noto (OFL) |
-| Excel ↔ PDF, PPT → PDF | V1 | ☁️ | Office → PDF via Gotenberg. **PDF → Excel:** Docling table extraction → excelize | Gotenberg, Docling (MIT), excelize (BSD-3) |
+| Word → PDF | Built | ☁️ | LibreOffice headless in a sandbox (§8.2); Indic fonts installed in the image. DOCX and DOC | LibreOffice (MPL-2.0), Noto, Carlito, Liberation (OFL), Caladea (Apache-2.0) |
+| Excel → PDF, PPT → PDF | Built | ☁️ | Same as Word → PDF. XLSX, XLS, PPTX and PPT | Same |
+| PDF → Excel | V1 | ☁️ | Docling table extraction → excelize | Docling (MIT), excelize (BSD-3) |
 | PDF → PowerPoint | V1 | 🖥️ | Image-based slides (one rendered page per slide), clearly labelled "not editable". Editable PPTX: commercial API later | PDF.js, PptxGenJS (MIT) |
-| PDF → Word | V1 | ☁️ | **Quality decision needed.** Start with Docling (structure → Markdown → DOCX via our Go writer) for text documents. Evaluate a pay-per-use commercial API for layout-faithful output, within a fixed monthly budget. Avoid `pdf2docx` (depends on PyMuPDF, which is AGPL) | Docling (MIT); commercial API TBD |
+| PDF → Word | Built, basic | ☁️ | LibreOffice's PDF import. Pages look close to the original, but every line is a text box, tables aren't real tables, scans stay pictures, and **Hindi and other Indian scripts come out scrambled**. The page says so. **A better way is undecided (ADR-1).** One option is Docling (structure → Markdown → DOCX via our Go writer) for text documents. Evaluate a pay-per-use commercial API for layout-faithful output, within a fixed monthly budget. Avoid `pdf2docx` (depends on PyMuPDF, which is AGPL) | Docling (MIT); commercial API TBD |
 | HTML / URL → PDF | V2 | ☁️ | Gotenberg Chromium. **SSRF guard:** resolve DNS in Go, block private/link-local IPs, 20 s timeout, no file:// | Gotenberg, Chromium (BSD-3) |
 | PDF → text / Markdown | V1 | 🖥️ | PDF.js text items → heuristics for headings/lists; server Docling option for complex layouts | PDF.js; Docling (MIT) |
 | TXT → PDF | V2 | 🖥️ | Paginate, shape with harfbuzzjs, embed Noto | pdf-lib, harfbuzzjs, fontkit |
@@ -185,7 +188,8 @@ All licences must be re-checked by the licence CI job (§3.3) whenever versions 
 | Tool | Release | Where | Implementation | Libraries (licence) |
 |---|---|---|---|---|
 | Scan to PDF (camera) | MVP | 🖥️ | `getUserMedia` → live edge detection → capture → perspective warp → B/W/enhance filters → multi-page → PDF | OpenCV.js (Apache-2.0), jscanify (MIT), pdf-lib |
-| OCR → searchable PDF | V1 | 🖥️ | tesseract.js per page (multi-threaded if cross-origin isolated) → per-page PDF with text layer → merge | tesseract.js (Apache-2.0), tessdata_fast (Apache-2.0), pdf-lib |
+| OCR → searchable PDF, large files | Built | ☁️ | Poppler draws each page, Tesseract reads it (English, Hindi), qpdf lays the words over the unchanged page. Pages that have text are left alone | Tesseract, tessdata_fast, qpdf (Apache-2.0), Poppler (GPL-2.0, separate program) |
+| OCR → searchable PDF, small files | V1 | 🖥️ | tesseract.js per page (multi-threaded if cross-origin isolated) → per-page PDF with text layer → merge | tesseract.js (Apache-2.0), tessdata_fast (Apache-2.0), pdf-lib |
 | Indian-language OCR | V1 | 🖥️ | Language data downloaded on demand from R2, cached by the service worker | Same |
 | Image → text | V1 | 🖥️ | Quick OCR → clipboard | tesseract.js |
 | ID card to one page | V1 | 🖥️ | Two captures → auto-crop → place on one A4 | OpenCV.js, pdf-lib |
@@ -414,11 +418,11 @@ Base: `https://api.<domain>/v1`. JSON over HTTPS. There is no login, and no cook
 | GET | `/jobs/{id}` | Status (`queued`, `running`, `done`, `failed`), progress %, `error {code, file, message}` | Built |
 | GET | `/jobs/{id}/download` | `{url, fileName, expiresAt}`: a signed URL, valid 15 min or until the file is deleted. 409 until the job is done | Built |
 | GET | `/jobs/{id}/events` | Server-sent events for progress | V1 |
-| DELETE | `/jobs/{id}` | "Delete my files now" (inputs + outputs) | V1 |
+| DELETE | `/jobs/{id}` | Stops the job and deletes its files. The site calls it when the person cancels or closes the page | Built |
 
 - The paths have no `/v1` yet. `api/README.md` has examples and the error codes.
 - A wrong token, an unknown job and an expired job all answer 404, so nobody can find out which jobs exist.
-- Only `merge-pdf` runs on the server so far, as the fallback in §2.3. The website doesn't use the API yet.
+- Server tools: `word-to-pdf`, `excel-to-pdf`, `powerpoint-to-pdf`, `pdf-to-word`, `ocr-pdf`, and `merge-pdf` as the fallback in §2.3. The website uses all but the last.
 
 ### 6.3 AI
 
@@ -523,7 +527,7 @@ The next tool gets the finished file from memory, so nothing is uploaded or adde
 2. A worker takes the job, and reports every second. If it is silent for 30 s, another worker
    takes over. A job starts 3 times at most.
 3. Worker: download to local disk → virus scan → run the tool in its own process, without our
-   keys, stopped after 2 min → upload output → DELETE inputs → delete local files
+   keys, stopped after its time limit → upload output → DELETE inputs → delete local files
 4. GET /jobs/{id}/download → signed URL (15 min, or less if the file goes sooner)
 5. Deletion (whichever comes first):
    a. Refused or stopped upload           → deleted at once
@@ -536,7 +540,14 @@ The next tool gets the finished file from memory, so nothing is uploaded or adde
 
 A tool error, a crash or a timeout ends the job, because it would only happen again. A problem with the storage or the scanner is tried again after a pause.
 
-**Processing sandbox (for converters, not built):** converters (Gotenberg, Calibre, Python workers) run with no outbound network, a read-only root FS, a non-root user, CPU/memory limits, a 120 s timeout per job, and a seccomp default profile. Inputs are type-sniffed (magic bytes) and size/page-count checked before processing, to defend against decompression and PDF bombs.
+**Engines:** each has its own queue and workers, so long OCR jobs never hold up conversions: `go` (pdfcpu, in the worker's image), `office` (LibreOffice) and `ocr` (Tesseract, Poppler, qpdf).
+
+**Sandbox:** LibreOffice, Tesseract and Poppler open files from strangers, so each runs in a container next to its worker with no network at all, a read-only root, a non-root user, no capabilities, and limits on memory, CPU, processes and file size. Worker and sandbox share one work directory and talk over a Unix socket in it. The sandbox has no keys, runs one job at a time, and kills every process after each job. So a bad file can't reach the internet, our storage or another person's file. The worker never follows links out of that directory.
+
+- To handle more jobs, add worker and sandbox pairs, each with a work directory of its own. Never share one between pairs.
+- Time limits: 2 min for `go` and `office`, 45 min for `ocr`. The OCR queue takes 20 jobs at most, because files are deleted after an hour.
+- Measured on a developer machine with 2 CPUs: 60 full pages in English and Hindi take 40 s.
+- Not built: a custom seccomp profile (Docker's default applies), and a stronger sandbox such as gVisor.
 
 **Logs:** never log storage keys together with IP addresses, and never log file names or content.
 
@@ -568,7 +579,7 @@ Only extracted text is sent. `ai_sessions`/`ai_chunks` expire after 1 h and the 
 | DNS / WAF | Cloudflare | Same | Cloudflare Pro if needed |
 | Go API | 1 small droplet (config, feedback, preset reports) | 2 droplets behind a DO load balancer | 3+ or move to DO Kubernetes |
 | Go workers | — | 1 droplet (pdfcpu, qpdf, vips, onnx fallback, janitor) | 2+ |
-| Gotenberg | — | 2 CPU-optimised droplets | Autoscaled pool |
+| Office and OCR workers, each with its sandbox | — | 2 CPU-optimised droplets | Autoscaled pool |
 | Python workers (Docling/PaddleOCR) | — | 1 droplet (Docling) | +PaddleOCR; GPU on demand for upscale/inpaint |
 | PostgreSQL | DO Managed, smallest plan | Larger plan + standby | Larger + read replica |
 | Object storage | — | DO Spaces BLR1 | Same |
@@ -586,7 +597,7 @@ Rough estimates in USD (₹ at ~₹88/$). They are based on published starting p
 | Vercel Pro (1 seat; 1 TB transfer included) | $20 | $20–60 | $40–150 |
 | Cloudflare (DNS, CDN) + R2 (engines/models; free egress) | $0–5 | $5 | $5–25 |
 | Go API droplets (+ load balancer from V1) | $6 | ~$60 | ~$150 |
-| Worker droplets (Go + Gotenberg ×2 + Python) | — | ~$200–260 | ~$400–700 |
+| Worker droplets (Go + office and OCR ×2 + Python) | — | ~$200–260 | ~$400–700 |
 | GPU on demand (upscale/inpaint) | — | — | ~$100–300 |
 | Managed PostgreSQL | $15 | ~$30–60 | ~$120–200 |
 | Spaces (object storage + transfer) | — | $5–10 | $10–30 |
@@ -617,7 +628,7 @@ Rough estimates in USD (₹ at ~₹88/$). They are based on published starting p
 
 | # | Decision | Options | Needed by |
 |---|---|---|---|
-| ADR-1 | PDF → Word quality path | Docling only · commercial API · both | V1 |
+| ADR-1 | PDF → Word quality path. LibreOffice is built, but text comes in boxes and Hindi is scrambled | Keep LibreOffice · Docling · commercial API · both | V1 |
 | ADR-2 | PDF/A | Artifex Ghostscript licence · commercial SDK · defer | V2 |
 | ADR-3 | Edit PDF text | Commercial SDK · local whiteout-and-retype only | V2 |
 | ADR-4 | HEIC support | Native only · libheif-js (LGPL) · server · after patent review | V1 |

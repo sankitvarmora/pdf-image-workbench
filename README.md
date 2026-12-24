@@ -1,8 +1,8 @@
 # pdf-image-workbench
 
-A privacy-first website of PDF and image tools: merge, compress, convert, resize, scan, OCR and more. Most tools run in the user's browser, so files never leave the device. It is free for everyone, with no signup. It is built for India first, with exam photo presets, KB-exact compression and a Hindi UI.
+A privacy-first website of PDF and image tools: merge, compress, convert, resize, scan, OCR and more. Tools run in the user's browser when they can, so files stay on the device. The others say so, and delete files after 1 hour. It is free for everyone, with no signup. It is built for India first, with exam photo presets, KB-exact compression and a Hindi UI.
 
-**Status:** the site's layout, home page and first tool, Merge PDF, are built. Merge PDF runs in the browser. The API can process files in jobs, but the site doesn't use it yet.
+**Status:** six tools are built. Merge PDF runs in the browser. Word, Excel and PowerPoint to PDF, PDF to Word, and OCR (English and Hindi) use the API.
 
 **Stack:** Next.js, TypeScript, Tailwind CSS, shadcn/ui, Go, Redis (Valkey) and S3-compatible storage. PostgreSQL later.
 

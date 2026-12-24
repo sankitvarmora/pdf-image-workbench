@@ -28,12 +28,12 @@ export function SiteFooter() {
         >
           <div className="max-lg:col-span-2">
             <Logo onFooter />
-            {/* True only while every tool runs in the browser. See DESIGN.md section 12. */}
+            {/* Must be true for every live tool. See DESIGN.md section 12. */}
             <p className="heading mt-6 text-title">
-              Your files stay on
+              Always know where
               <br />
               <span className="bg-marker px-1.5 whitespace-nowrap text-on-marker">
-                your device.
+                your files go.
               </span>
             </p>
           </div>

@@ -35,23 +35,12 @@ func tooLarge(code, detail string) problem {
 // `files`, in this order. That way a wrong tool is refused before its files are read.
 func (s *Server) handleCreateJob(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	waiting, err := s.Jobs.QueueLength(ctx)
-	if err != nil {
-		serverError(w, r, "read queue", err)
-		return
-	}
-	if waiting >= s.MaxQueue {
-		slog.Warn("queue is full", "waiting", waiting)
-		writeBusy(w)
-		return
-	}
-
 	// Slow phones need much longer than the rest of the API allows.
 	_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(s.UploadTimeout))
 	r.Body = http.MaxBytesReader(w, r.Body, int64(s.Limits.MaxFiles)*s.Limits.MaxFileBytes()+formOverhead)
 
 	job, token := jobs.New("", s.Now(), s.FileTTL)
-	err = s.readForm(r, &job)
+	err := s.readForm(r, &job)
 	if err == nil {
 		err = s.Jobs.Create(ctx, job)
 	}
@@ -69,10 +58,30 @@ func (s *Server) handleCreateJob(w http.ResponseWriter, r *http.Request) {
 	}
 	var refused problem
 	if errors.As(err, &refused) {
+		if refused == problemBusy {
+			w.Header().Set("Retry-After", "60")
+		}
 		writeProblem(w, refused)
 		return
 	}
 	serverError(w, r, "create job", err)
+}
+
+// checkQueue refuses a job that would wait too long, before its files are read.
+func (s *Server) checkQueue(ctx context.Context, tool tools.Tool) error {
+	most := s.MaxQueue
+	if tool.MaxQueue > 0 {
+		most = min(most, tool.MaxQueue)
+	}
+	waiting, err := s.Jobs.QueueLength(ctx, tool.Engine)
+	if err != nil {
+		return err
+	}
+	if waiting >= most {
+		slog.Warn("queue is full", "queue", tool.Engine, "waiting", waiting)
+		return problemBusy
+	}
+	return nil
 }
 
 // readForm checks the form and stores its files. It returns a problem when the request is
@@ -101,7 +110,10 @@ func (s *Server) readForm(r *http.Request, job *jobs.Job) error {
 			if tool, found = s.Tools[string(value)]; !found {
 				return badRequest("unknown_tool", "This tool doesn't exist.")
 			}
-			job.Tool = tool.Slug
+			if err := s.checkQueue(r.Context(), tool); err != nil {
+				return err
+			}
+			job.Tool, job.Queue = tool.Slug, tool.Engine
 		case name == "options" && job.Tool != "" && job.Options == nil && job.Files == 0:
 			if job.Options, err = readField(part); err != nil {
 				return err
@@ -121,7 +133,7 @@ func (s *Server) readForm(r *http.Request, job *jobs.Job) error {
 		return badRequest("unknown_tool", "Send the name of a tool.")
 	}
 	if job.Files < tool.MinFiles {
-		return badRequest("too_few_files", fmt.Sprintf("Add %d or more files.", tool.MinFiles))
+		return badRequest("too_few_files", fmt.Sprintf("Add %s or more.", countFiles(tool.MinFiles)))
 	}
 	if job.Options == nil {
 		job.Options = json.RawMessage("{}")
@@ -135,6 +147,13 @@ func checkOptions(tool tools.Tool, options json.RawMessage) error {
 		return badRequest("invalid_options", "The options are wrong: "+err.Error())
 	}
 	return nil
+}
+
+func countFiles(count int) string {
+	if count == 1 {
+		return "1 file"
+	}
+	return fmt.Sprintf("%d files", count)
 }
 
 func readField(part *multipart.Part) ([]byte, error) {
@@ -157,7 +176,7 @@ func (s *Server) storeFile(ctx context.Context, part *multipart.Part, tool tools
 		most = min(most, tool.MaxFiles)
 	}
 	if number > most {
-		return tooLarge("too_many_files", fmt.Sprintf("Add %d files or fewer.", most))
+		return tooLarge("too_many_files", fmt.Sprintf("Add %s or fewer.", countFiles(most)))
 	}
 
 	file, err := os.CreateTemp("", "papertuck-upload-")

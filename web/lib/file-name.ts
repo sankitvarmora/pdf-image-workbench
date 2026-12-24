@@ -1,3 +1,11 @@
+/** The name of a result: "report.docx" becomes "report.pdf". `ending` goes before the dot. */
+export function swapExtension(name: string, extension: string, ending = ''): string {
+  return toFileName(name.replace(/\.[^.]*$/, ''), extension, 'converted').replace(
+    /\.[^.]*$/,
+    `${ending}.${extension}`,
+  );
+}
+
 /**
  * Turns what someone typed into a name every system can save. `extension` has no dot.
  * Uses `fallback` when nothing usable is left.

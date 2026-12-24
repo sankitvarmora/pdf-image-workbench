@@ -2,7 +2,7 @@
 # The keys here are only for local use.
 
 x-service: &service
-  build: .
+  build: { context: ., target: service }
   image: papertuck-api
   read_only: true
   cap_drop: [ALL]
@@ -20,6 +20,17 @@ x-service: &service
     S3_SECRET_KEY: local-secret
     S3_CREATE_BUCKET: 'true'
     FILE_TTL: ${FILE_TTL:-1h}
+
+x-sandbox: &sandbox
+  # No network at all. The only way in or out is the work directory that it shares with its
+  # worker, which has one job at a time.
+  network_mode: none
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ['no-new-privileges:true']
+  tmpfs: ['/tmp']
+  pids_limit: 256
+  restart: unless-stopped
 
 services:
   api:
@@ -43,6 +54,53 @@ services:
     # Merging needs about as much memory as the files are large: 2 GB for the largest job.
     mem_limit: 5g
     stop_grace_period: 40s
+
+  # Office files to PDF, and PDF to Word.
+  office-worker:
+    <<: *service
+    command: ['/worker']
+    environment:
+      <<: *environment
+      WORKER_ENGINE: office
+      WORKER_CONCURRENCY: 1
+      SANDBOX_SOCKET: /work/sandbox.sock
+      WORK_DIR: /work
+      CLAMD_ADDR: ${CLAMD_ADDR:-}
+    volumes: ['/tmp', 'office-work:/work']
+    mem_limit: 256m
+    stop_grace_period: 40s
+
+  office-sandbox:
+    <<: *sandbox
+    build: { context: ., target: office }
+    image: papertuck-office
+    volumes: ['office-work:/work']
+    mem_limit: 2g
+    cpus: 2
+
+  # Words from scans. One job uses every processor it gets, and can take many minutes.
+  ocr-worker:
+    <<: *service
+    command: ['/worker']
+    environment:
+      <<: *environment
+      WORKER_ENGINE: ocr
+      WORKER_CONCURRENCY: 1
+      SANDBOX_SOCKET: /work/sandbox.sock
+      WORK_DIR: /work
+      JOB_TIMEOUT: 45m
+      CLAMD_ADDR: ${CLAMD_ADDR:-}
+    volumes: ['/tmp', 'ocr-work:/work']
+    mem_limit: 256m
+    stop_grace_period: 40s
+
+  ocr-sandbox:
+    <<: *sandbox
+    build: { context: ., target: ocr }
+    image: papertuck-ocr
+    volumes: ['ocr-work:/work']
+    mem_limit: 3g
+    cpus: ${OCR_CPUS:-2}
 
   # Valkey is Redis under an open licence (BSD). It keeps jobs in memory only.
   redis:
@@ -77,3 +135,7 @@ services:
       CLAMD_CONF_StreamMaxLength: 110M
       CLAMD_CONF_MaxFileSize: 110M
       CLAMD_CONF_MaxScanSize: 400M
+
+volumes:
+  office-work:
+  ocr-work:

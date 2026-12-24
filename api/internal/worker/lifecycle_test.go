@@ -7,11 +7,13 @@ import (
 	"errors"
 	"io"
 	"mime/multipart"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -46,8 +48,8 @@ var testTools = tools.NewSet(tools.Tool{
 	AcceptsLabel: "text",
 	MinFiles:     1,
 	CheckOptions: func(options json.RawMessage) error { return json.Unmarshal(options, &joinOptions{}) },
-	OutputName:   "joined.txt",
-	OutputType:   "text/plain",
+	Engine:       tools.GoEngine,
+	Output:       func(json.RawMessage) (string, string) { return "joined.txt", "text/plain" },
 	Run:          join,
 })
 
@@ -66,6 +68,10 @@ func join(_ context.Context, task tools.Task) error {
 	switch options.Do {
 	case "refuse":
 		return jobs.Failure{Code: jobs.CodeDamaged, File: 2}
+	case "link":
+		return os.Symlink("/etc/passwd", task.Output)
+	case "pipe":
+		return syscall.Mkfifo(task.Output, 0o600)
 	case "crash":
 		os.Exit(3)
 	case "print-env":
@@ -110,7 +116,7 @@ func newService(t *testing.T) *service {
 		worker: &worker.Worker{
 			Jobs: env.Jobs, Storage: files, Scanner: scan.Off{}, Tools: testTools, Now: env.Now,
 			Limits: limits, FileTTL: time.Hour, JobTimeout: time.Minute, Concurrency: 2,
-			WorkDir: t.TempDir(),
+			WorkDir: t.TempDir(), Engine: tools.GoEngine,
 		},
 	}
 }
@@ -304,6 +310,8 @@ func TestFailedJobs(t *testing.T) {
 	}{
 		{"tool refuses a file", joinOptions{Do: "refuse"}, nil, jobs.CodeDamaged, 2, "File 2 is damaged"},
 		{"tool crashes", joinOptions{Do: "crash"}, nil, jobs.CodeInternal, 0, "on our side"},
+		{"result is a link", joinOptions{Do: "link"}, nil, jobs.CodeInternal, 0, "on our side"},
+		{"result is a pipe", joinOptions{Do: "pipe"}, nil, jobs.CodeInternal, 0, "on our side"},
 		{"tool never ends", joinOptions{WaitFor: never}, nil, jobs.CodeTimeout, 0, "took too long"},
 		{"virus", joinOptions{}, scan.ErrInfected, jobs.CodeVirus, 1, "looks unsafe"},
 	}
@@ -401,7 +409,7 @@ func TestAnotherWorkerTakesOver(t *testing.T) {
 	job := s.create(joinOptions{}, "TEXT")
 
 	// This worker takes the job and is never heard from again.
-	lost, found, err := s.Jobs.Claim(ctx, 30*time.Second)
+	lost, found, err := s.Jobs.Claim(ctx, tools.GoEngine, 30*time.Second)
 	if err != nil || !found {
 		t.Fatal(found, err)
 	}
@@ -507,5 +515,117 @@ func TestSweepFindsFilesWithoutAJob(t *testing.T) {
 	}
 	s.wantFiles(fresh.Prefix(), 1)
 	s.wantFiles("other/", 1)
+	s.wantEmptyWorkDir()
+}
+
+// The sandbox is this program again, on the other end of a socket.
+func startSandbox(t *testing.T, s *service) {
+	t.Helper()
+	// Shorter than t.TempDir(), because the name of a socket has a small limit.
+	dir, err := os.MkdirTemp("", "sb")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	s.worker.WorkDir, s.worker.Sandbox = dir, filepath.Join(dir, "s")
+	listener, err := net.Listen("unix", s.worker.Sandbox)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = listener.Close() })
+	go func() { _ = worker.Sandbox{WorkDir: dir}.Serve(listener) }()
+}
+
+func TestSandbox(t *testing.T) {
+	never := filepath.Join(t.TempDir(), "never")
+	tests := []struct {
+		name         string
+		options      joinOptions
+		status, code string
+	}{
+		{"works", joinOptions{}, "done", ""},
+		{"refuses a file", joinOptions{Do: "refuse"}, "failed", jobs.CodeDamaged},
+		{"crashes", joinOptions{Do: "crash"}, "failed", jobs.CodeInternal},
+		{"never ends", joinOptions{WaitFor: never}, "failed", jobs.CodeTimeout},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			s := newService(t)
+			startSandbox(t, s)
+			s.worker.JobTimeout = 2 * time.Second
+			job := s.create(tt.options, "TEXT 1", "TEXT 2")
+			s.worker.RunNext(context.Background())
+			s.wantStatus(job, tt.status, tt.code)
+
+			// It takes the next job, whatever happened to this one.
+			s.worker.JobTimeout = time.Minute
+			next := s.create(joinOptions{}, "TEXT")
+			s.worker.RunNext(context.Background())
+			s.wantStatus(next, "done", "")
+		})
+	}
+}
+
+func TestRetriesWithoutASandbox(t *testing.T) {
+	t.Parallel()
+	s := newService(t)
+	s.worker.Sandbox = filepath.Join(t.TempDir(), "none")
+	job := s.create(joinOptions{}, "TEXT")
+	s.worker.RunNext(context.Background())
+	s.Advance(time.Minute)
+	if n, err := s.Jobs.Recover(context.Background()); n != 1 || err != nil {
+		t.Fatal(n, err)
+	}
+	s.wantStatus(job, "queued", "")
+}
+
+func TestWorkersTakeOnlyTheirOwnJobs(t *testing.T) {
+	t.Parallel()
+	s := newService(t)
+	job := s.create(joinOptions{}, "TEXT")
+	s.worker.Engine = tools.OCREngine
+	if s.worker.RunNext(context.Background()) {
+		t.Fatal("took a job of another engine")
+	}
+	s.wantStatus(job, "queued", "")
+}
+
+func (s *service) cancel(job jobAnswer) {
+	s.t.Helper()
+	request := httptest.NewRequest(http.MethodDelete, "/jobs/"+job.ID, nil)
+	request.Header.Set("Authorization", "Bearer "+job.Token)
+	recorder := httptest.NewRecorder()
+	s.api.ServeHTTP(recorder, request)
+	if recorder.Code != http.StatusNoContent {
+		s.t.Fatalf("delete = %d", recorder.Code)
+	}
+}
+
+func TestCancel(t *testing.T) {
+	t.Parallel()
+	s := newService(t)
+	var problem struct{ Code string }
+
+	waiting := s.create(joinOptions{}, "TEXT")
+	s.cancel(waiting)
+	s.read(waiting, "", http.StatusNotFound, &problem)
+	s.wantFiles("", 0)
+	if s.worker.RunNext(context.Background()) {
+		t.Fatal("ran a deleted job")
+	}
+
+	// A worker stops soon after its job is deleted, and leaves nothing.
+	running := s.create(joinOptions{WaitFor: filepath.Join(t.TempDir(), "never")}, "TEXT")
+	finished := make(chan bool)
+	go func() { finished <- s.worker.RunNext(context.Background()) }()
+	waitFor(t, "start", func() bool { return s.get(running).Status == "running" })
+	s.cancel(running)
+	select {
+	case <-finished:
+	case <-time.After(10 * time.Second):
+		t.Fatal("still working on a deleted job")
+	}
+	s.wantFiles("", 0)
 	s.wantEmptyWorkDir()
 }

@@ -10,9 +10,8 @@ import { homeFaq } from '@/lib/home-content';
 import { siteName } from '@/lib/site';
 
 export const metadata: Metadata = {
-  title: { absolute: `${siteName}: PDF and image tools with no uploads` },
-  description:
-    'Merge, compress, convert and edit PDFs and images in your browser. Free, with no uploads and no signup.',
+  title: { absolute: `${siteName}: free PDF and image tools` },
+  description: 'Merge, compress, convert and edit PDFs and images. Free, with no signup.',
 };
 
 export default function Home() {

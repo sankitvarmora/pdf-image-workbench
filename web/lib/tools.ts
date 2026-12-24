@@ -5,6 +5,7 @@ import {
   Eraser,
   FileCode,
   FileImage,
+  FileSpreadsheet,
   FileText,
   FileType,
   Image,
@@ -16,8 +17,10 @@ import {
   Lock,
   Minimize2,
   Pencil,
+  Presentation,
   RotateCw,
   Scaling,
+  ScanSearch,
   ScanText,
   Scissors,
   Signature,
@@ -59,6 +62,8 @@ export interface Tool {
   /** What the tool opens. Used to suggest tools for a file. */
   accepts: readonly FileKind[];
   status: ToolStatus;
+  /** Set for a live tool that uploads files. The page must show `serverNotice`. */
+  onServer?: true;
 }
 
 export const categories: readonly Category[] = [
@@ -158,6 +163,17 @@ export const tools: readonly Tool[] = [
     status: 'planned',
   },
   {
+    name: 'OCR PDF',
+    slug: 'ocr-pdf',
+    icon: ScanSearch,
+    category: 'pdf',
+    accepts: ['pdf'],
+    description: 'Make a scan easy to search',
+    intro: 'Turn a scanned PDF into one you can search and copy from. Reads English and Hindi.',
+    status: 'live',
+    onServer: true,
+  },
+  {
     name: 'Crop image',
     slug: 'crop-image',
     icon: Crop,
@@ -218,7 +234,42 @@ export const tools: readonly Tool[] = [
     category: 'convert',
     accepts: ['pdf'],
     description: 'Turn a PDF into an editable file',
-    status: 'planned',
+    intro: 'Turn a PDF into a Word file you can edit.',
+    status: 'live',
+    onServer: true,
+  },
+  {
+    name: 'Word to PDF',
+    slug: 'word-to-pdf',
+    icon: FileText,
+    category: 'convert',
+    accepts: [],
+    description: 'Save a Word file as a PDF',
+    intro: 'Turn a Word file into a PDF that looks the same everywhere.',
+    status: 'live',
+    onServer: true,
+  },
+  {
+    name: 'Excel to PDF',
+    slug: 'excel-to-pdf',
+    icon: FileSpreadsheet,
+    category: 'convert',
+    accepts: [],
+    description: 'Save a spreadsheet as a PDF',
+    intro: 'Turn an Excel file into a PDF that is easy to send and print.',
+    status: 'live',
+    onServer: true,
+  },
+  {
+    name: 'PowerPoint to PDF',
+    slug: 'powerpoint-to-pdf',
+    icon: Presentation,
+    category: 'convert',
+    accepts: [],
+    description: 'Save your slides as a PDF',
+    intro: 'Turn a presentation into a PDF, with one slide on each page.',
+    status: 'live',
+    onServer: true,
   },
   {
     name: 'PDF to JPG',
@@ -326,6 +377,9 @@ export function getTool(slug: string): Tool {
   if (!tool) throw new Error(`No tool has the slug "${slug}"`);
   return tool;
 }
+
+/** The live tools that upload files. */
+export const serverTools: readonly Tool[] = tools.filter((tool) => tool.onServer);
 
 export const popularTools: readonly Tool[] = popularSlugs.map(getTool);
 

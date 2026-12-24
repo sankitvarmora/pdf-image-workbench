@@ -65,8 +65,10 @@ func run() error {
 		JobTimeout:  cfg.JobTimeout,
 		Concurrency: cfg.Concurrency,
 		WorkDir:     cfg.WorkDir,
+		Engine:      cfg.Engine,
+		Sandbox:     cfg.Sandbox,
 	}
-	slog.Info("worker started", "concurrency", cfg.Concurrency)
+	slog.Info("worker started", "engine", cfg.Engine, "concurrency", cfg.Concurrency)
 	w.Run(ctx)
 	return nil
 }

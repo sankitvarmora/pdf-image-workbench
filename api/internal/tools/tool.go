@@ -20,11 +20,15 @@ type Tool struct {
 	MinFiles     int
 	// MaxFiles can be lower than the limit for the site. 0 means that limit.
 	MaxFiles int
+	// Engine names the queue and the workers of the tool.
+	Engine string
+	// MaxQueue can be lower than the limit of the service, for a slow tool. 0 means that limit.
+	MaxQueue int64
 	// CheckOptions returns an error that says what to change.
 	CheckOptions func(options json.RawMessage) error
 
-	OutputName string
-	OutputType string
+	// Output gives the name and the type of the result. The options are checked before.
+	Output func(options json.RawMessage) (name, contentType string)
 
 	// Run does the work. It runs in a process of its own that is stopped after the time
 	// limit. It returns a jobs.Failure when the person can fix the problem.
@@ -41,6 +45,14 @@ type Task struct {
 	Progress func(percent int)
 }
 
+// The engines. GoEngine tools are Go code in the worker's own image. The others start
+// programs that open untrusted files, so they run in a container without a network.
+const (
+	GoEngine     = "go"
+	OfficeEngine = "office"
+	OCREngine    = "ocr"
+)
+
 // Set finds a tool by its slug.
 type Set map[string]Tool
 
@@ -54,10 +66,17 @@ func NewSet(tools ...Tool) Set {
 }
 
 // All has every tool the service offers.
-func All() Set { return NewSet(MergePDF) }
+func All() Set {
+	return NewSet(MergePDF, WordToPDF, ExcelToPDF, PowerPointToPDF, PDFToWord, OCRPDF)
+}
 
 // noOptions is the check for a tool without settings.
 func noOptions(options json.RawMessage) error { return decodeOptions(options, &struct{}{}) }
+
+// always is the Output of a tool that makes one type of file.
+func always(name, contentType string) func(json.RawMessage) (string, string) {
+	return func(json.RawMessage) (string, string) { return name, contentType }
+}
 
 // decodeOptions reads options into a struct, and refuses fields it doesn't have.
 func decodeOptions(options json.RawMessage, into any) error {

@@ -1,140 +1,121 @@
 package worker
 
 import (
-	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
-	"os"
-	"os/exec"
+	"log/slog"
+	"net"
 	"path/filepath"
-	"strconv"
+	"strings"
+	"syscall"
 	"time"
 
-	"github.com/sankitvarmora/pdf-image-workbench/api/internal/config"
 	"github.com/sankitvarmora/pdf-image-workbench/api/internal/jobs"
-	"github.com/sankitvarmora/pdf-image-workbench/api/internal/tools"
 )
 
-// Each job runs in a process of its own. A tool that hangs can be stopped, one that crashes
-// or runs out of memory doesn't take the worker with it, and it never sees our keys.
+// LibreOffice and Tesseract open files from strangers, so they run in a container of their
+// own that has no network. It shares only the work directory with its worker, and they talk
+// over a socket in there. The sandbox runs one job at a time, so a bad file can never see
+// the files of someone else.
 
-// RunToolArg is the argument that makes the worker program run one tool and exit.
-const RunToolArg = "run-tool"
-
-const outputFile = "out"
-
-type toolRequest struct {
-	Tool    string          `json:"tool"`
-	Options json.RawMessage `json:"options"`
-	Files   int             `json:"files"`
-	Limits  config.Limits   `json:"limits"`
+type sandboxRequest struct {
+	// Dir is the name of the job's directory in the work directory.
+	Dir string `json:"dir"`
+	toolRequest
 }
 
-type toolMessage struct {
-	Progress int           `json:"progress,omitempty"`
-	Failure  *jobs.Failure `json:"failure,omitempty"`
-}
+// stopTime is how long the sandbox gets to end a job that was stopped.
+const stopTime = 10 * time.Second
 
-func inputFile(index int) string { return "in-" + strconv.Itoa(index) }
-
-// runTool starts the process and waits for it. The process ends when ctx does.
+// runTool runs the job in the sandbox if there is one, or in a process of our own.
 func (w *Worker) runTool(ctx context.Context, dir string, job jobs.Job, progress func(int)) error {
-	program, err := os.Executable()
+	request := toolRequest{job.Tool, job.Options, job.Files, w.Limits}
+	if w.Sandbox == "" {
+		return runChild(ctx, dir, request, progress)
+	}
+	conn, err := net.DialUnix("unix", nil, &net.UnixAddr{Name: w.Sandbox, Net: "unix"})
 	if err != nil {
 		return err
 	}
-	request, err := json.Marshal(toolRequest{job.Tool, job.Options, job.Files, w.Limits})
-	if err != nil {
+	defer conn.Close()
+	// Tells the sandbox to stop, then waits until it has, so the directory can be deleted.
+	stop := context.AfterFunc(ctx, func() {
+		_ = conn.CloseWrite()
+		_ = conn.SetReadDeadline(time.Now().Add(stopTime))
+	})
+	defer stop()
+	if err := json.NewEncoder(conn).Encode(sandboxRequest{filepath.Base(dir), request}); err != nil {
 		return err
 	}
-	cmd := exec.CommandContext(ctx, program, RunToolArg)
-	cmd.Dir = dir
-	// Not our environment, because it holds the keys to Redis and the storage.
-	cmd.Env = []string{"HOME=" + dir, "TMPDIR=" + dir}
-	cmd.WaitDelay = 5 * time.Second
-	input, err := cmd.StdinPipe()
-	if err != nil {
-		return err
-	}
-	output, err := cmd.StdoutPipe()
-	if err != nil {
-		return err
-	}
-	if err := cmd.Start(); err != nil {
-		return err
-	}
-	_, _ = input.Write(request)
-	_ = input.Close()
-
-	var failure *jobs.Failure
-	lines := bufio.NewScanner(output)
-	for lines.Scan() {
-		var message toolMessage
-		// A library may print something of its own.
-		if json.Unmarshal(lines.Bytes(), &message) != nil {
-			continue
-		}
-		if message.Failure != nil {
-			failure = message.Failure
-		} else {
-			progress(min(max(message.Progress, 0), 100))
-		}
-	}
-	err = cmd.Wait()
+	last := readMessages(conn, progress)
 	switch {
 	case ctx.Err() != nil:
 		return context.Cause(ctx)
-	case failure != nil:
-		return *failure
-	case err != nil:
-		// A crash would only happen again, so don't retry.
-		return fmt.Errorf("%w: %w", jobs.Failure{Code: jobs.CodeInternal}, err)
+	case last.Failure != nil:
+		return *last.Failure
+	case !last.Done:
+		return errors.New("the sandbox stopped")
 	}
 	return nil
 }
 
-// RunTool is the other side of runTool. The program calls it when it gets RunToolArg, then
-// exits with the returned code.
-func RunTool(set tools.Set) int {
-	messages := json.NewEncoder(os.Stdout)
-	if err := runRequest(set, messages); err != nil {
-		failure := jobs.Failure{Code: jobs.CodeInternal}
-		errors.As(err, &failure)
-		_ = messages.Encode(toolMessage{Failure: &failure})
-		return 1
-	}
-	return 0
+// Sandbox runs tools for one worker. Its program must handle RunToolArg.
+type Sandbox struct {
+	WorkDir string
+	// KillAll ends every process that is left after a job. Only for a container that has no
+	// other programs: it kills everything this user runs.
+	KillAll bool
 }
 
-func runRequest(set tools.Set, messages *json.Encoder) error {
-	var request toolRequest
-	data, err := io.ReadAll(os.Stdin)
-	if err != nil {
-		return err
+// Serve answers one worker at a time until the listener closes.
+func (s Sandbox) Serve(listener net.Listener) error {
+	for {
+		conn, err := listener.Accept()
+		if err != nil {
+			return err
+		}
+		s.handle(conn)
+		if s.KillAll {
+			// The process that calls this is spared.
+			_ = syscall.Kill(-1, syscall.SIGKILL)
+		}
+		_ = conn.Close()
 	}
-	if err := json.Unmarshal(data, &request); err != nil {
-		return err
+}
+
+func (s Sandbox) handle(conn net.Conn) {
+	decoder := json.NewDecoder(conn)
+	var request sandboxRequest
+	_ = conn.SetReadDeadline(time.Now().Add(stopTime))
+	if err := decoder.Decode(&request); err != nil || !strings.HasPrefix(request.Dir, workDirPrefix) {
+		slog.Warn("sandbox got a wrong request")
+		return
 	}
-	tool, found := set[request.Tool]
-	if !found {
-		return errors.New("unknown tool")
-	}
-	dir, err := os.Getwd()
-	if err != nil {
-		return err
-	}
-	inputs := make([]string, request.Files)
-	for i := range inputs {
-		inputs[i] = filepath.Join(dir, inputFile(i))
-	}
-	return tool.Run(context.Background(), tools.Task{
-		Inputs:   inputs,
-		Output:   filepath.Join(dir, outputFile),
-		Options:  request.Options,
-		Limits:   request.Limits,
-		Progress: func(percent int) { _ = messages.Encode(toolMessage{Progress: percent}) },
+	_ = conn.SetReadDeadline(time.Time{})
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go func() {
+		// The worker says nothing more, so this ends when it hangs up.
+		_, _ = io.Copy(io.Discard, conn)
+		cancel()
+	}()
+
+	messages := json.NewEncoder(conn)
+	dir := filepath.Join(s.WorkDir, filepath.Base(request.Dir))
+	err := runChild(ctx, dir, request.toolRequest, func(percent int) {
+		_ = messages.Encode(toolMessage{Progress: percent})
 	})
+	var failure jobs.Failure
+	switch {
+	case err == nil:
+		_ = messages.Encode(toolMessage{Done: true})
+	case errors.As(err, &failure):
+		_ = messages.Encode(toolMessage{Failure: &failure})
+	case ctx.Err() == nil:
+		// No answer, so the worker tries again later.
+		slog.Error("start tool", "error", err)
+	}
 }

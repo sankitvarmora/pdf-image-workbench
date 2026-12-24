@@ -127,7 +127,7 @@ func TestCreateJobValidation(t *testing.T) {
 			if response.Code != tt.status || code != tt.code {
 				t.Fatalf("answer = %d %q, want %d %q", response.Code, code, tt.status, tt.code)
 			}
-			waiting, _ := api.Jobs.QueueLength(context.Background())
+			waiting, _ := api.Jobs.QueueLength(context.Background(), tools.GoEngine)
 			keys, _ := api.storage.List(context.Background(), "")
 			if tt.status == http.StatusAccepted {
 				if waiting != 1 || len(keys) < 2 {

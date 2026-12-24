@@ -31,8 +31,10 @@ const Root = "jobs/"
 
 // Job is one request to process files. It never holds file names or an address.
 type Job struct {
-	ID        string
-	Tool      string
+	ID   string
+	Tool string
+	// Queue is the engine whose workers can run the job.
+	Queue     string
 	Options   json.RawMessage
 	Files     int
 	Status    Status
@@ -116,24 +118,36 @@ const (
 	CodePages    = "too_many_pages"
 	CodeVirus    = "virus_found"
 	CodeTimeout  = "took_too_long"
+	CodeUnread   = "file_unreadable"
+	CodeNoText   = "no_text_found"
+	CodeHasText  = "text_already_there"
 	CodeInternal = "processing_failed"
 )
 
-// Message explains the failure to the person who sent the files.
-func (f Failure) Message() string {
+// Message explains the failure to the person who sent this many files.
+func (f Failure) Message(files int) string {
 	file := "A file"
-	if f.File > 0 {
+	switch {
+	case files == 1:
+		file = "This file"
+	case f.File > 0:
 		file = fmt.Sprintf("File %d", f.File)
 	}
 	switch f.Code {
 	case CodeDamaged:
-		return file + " is damaged and can't be read. Remove it, then try again."
+		return file + " is damaged and can't be read. Try again without it, or with another copy."
 	case CodeLocked:
 		return file + " has a password. Unlock it first, then try again."
 	case CodePages:
 		return file + " has too many pages. Split it first, then try again."
 	case CodeVirus:
 		return file + " looks unsafe, so it wasn't opened. Your files have been deleted."
+	case CodeUnread:
+		return file + " can't be opened. It may be damaged, have a password, or be another type of file than its name says."
+	case CodeNoText:
+		return "We found no words in this file. Try a sharper scan, or another language."
+	case CodeHasText:
+		return "You can already select and search the words in this file, so there's nothing to do."
 	case CodeTimeout:
 		return "This took too long, so it was stopped. Try again with smaller files."
 	default:

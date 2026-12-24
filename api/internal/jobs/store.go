@@ -12,10 +12,10 @@ import (
 )
 
 const (
-	queueKey   = "papertuck:queue"
-	runningKey = "papertuck:running"
-	jobPrefix  = "papertuck:job:"
-	ratePrefix = "papertuck:rate:"
+	queuePrefix = "papertuck:queue:"
+	runningKey  = "papertuck:running"
+	jobPrefix   = "papertuck:job:"
+	ratePrefix  = "papertuck:rate:"
 
 	// maxAttempts is how often a job may start before it counts as failed.
 	maxAttempts = 3
@@ -29,7 +29,7 @@ var ErrLost = errors.New("job lost")
 
 // Store keeps jobs in Redis. Redis deletes a job by itself when it expires.
 //
-// Waiting jobs are in a list. Running ones are in a sorted set, scored by the time their
+// Waiting jobs are in a list per queue. Running ones are in a sorted set, scored by the time their
 // worker must report by. After that time `Recover` gives the job to another worker.
 type Store struct {
 	redis redis.UniversalClient
@@ -54,6 +54,7 @@ func (s *Store) Create(ctx context.Context, job Job) error {
 	_, err := s.redis.TxPipelined(ctx, func(pipe redis.Pipeliner) error {
 		pipe.HSet(ctx, key,
 			"tool", job.Tool,
+			"queue", job.Queue,
 			"options", options,
 			"files", job.Files,
 			"status", string(Queued),
@@ -62,7 +63,7 @@ func (s *Store) Create(ctx context.Context, job Job) error {
 			"expires", job.ExpiresAt.Unix(),
 		)
 		pipe.ExpireAt(ctx, key, job.ExpiresAt)
-		pipe.RPush(ctx, queueKey, job.ID)
+		pipe.RPush(ctx, queuePrefix+job.Queue, job.ID)
 		return nil
 	})
 	return err
@@ -80,6 +81,7 @@ func (s *Store) Get(ctx context.Context, id string) (Job, error) {
 	job := Job{
 		ID:        id,
 		Tool:      fields["tool"],
+		Queue:     fields["queue"],
 		Options:   json.RawMessage(fields["options"]),
 		Status:    Status(fields["status"]),
 		Failure:   Failure{Code: fields["error"]},
@@ -98,9 +100,20 @@ func (s *Store) Get(ctx context.Context, id string) (Job, error) {
 	return job, nil
 }
 
-// QueueLength counts the jobs that wait.
-func (s *Store) QueueLength(ctx context.Context) (int64, error) {
-	return s.redis.LLen(ctx, queueKey).Result()
+// Delete forgets a job. A worker that runs it finds out at its next heartbeat.
+func (s *Store) Delete(ctx context.Context, job Job) error {
+	_, err := s.redis.TxPipelined(ctx, func(pipe redis.Pipeliner) error {
+		pipe.Del(ctx, jobPrefix+job.ID)
+		pipe.LRem(ctx, queuePrefix+job.Queue, 1, job.ID)
+		pipe.ZRem(ctx, runningKey, job.ID)
+		return nil
+	})
+	return err
+}
+
+// QueueLength counts the jobs that wait in a queue.
+func (s *Store) QueueLength(ctx context.Context, queue string) (int64, error) {
+	return s.redis.LLen(ctx, queuePrefix+queue).Result()
 }
 
 // Takes the next job that hasn't expired.
@@ -119,8 +132,8 @@ end`)
 
 // Claim takes the next job from the queue. The worker must call Heartbeat within the lease.
 // The second result is false when nothing waits.
-func (s *Store) Claim(ctx context.Context, lease time.Duration) (Job, bool, error) {
-	id, err := claimScript.Run(ctx, s.redis, []string{queueKey, runningKey},
+func (s *Store) Claim(ctx context.Context, queue string, lease time.Duration) (Job, bool, error) {
+	id, err := claimScript.Run(ctx, s.redis, []string{queuePrefix + queue, runningKey},
 		jobPrefix, s.after(lease)).Text()
 	if errors.Is(err, redis.Nil) {
 		return Job{}, false, nil
@@ -179,9 +192,9 @@ func (s *Store) Retry(ctx context.Context, job Job, delay time.Duration) error {
 }
 
 var recoverScript = redis.NewScript(`
-local ids = redis.call('ZRANGEBYSCORE', KEYS[2], '-inf', ARGV[2])
+local ids = redis.call('ZRANGEBYSCORE', KEYS[1], '-inf', ARGV[2])
 for _, id in ipairs(ids) do
-  redis.call('ZREM', KEYS[2], id)
+  redis.call('ZREM', KEYS[1], id)
   local key = ARGV[1] .. id
   local attempt = redis.call('HGET', key, 'attempt')
   if attempt then
@@ -189,7 +202,7 @@ for _, id in ipairs(ids) do
       redis.call('HSET', key, 'status', 'failed', 'error', ARGV[4])
     else
       redis.call('HSET', key, 'status', 'queued', 'progress', 0)
-      redis.call('RPUSH', KEYS[1], id)
+      redis.call('RPUSH', ARGV[5] .. redis.call('HGET', key, 'queue'), id)
     end
   end
 end
@@ -198,8 +211,8 @@ return #ids`)
 // Recover queues jobs again when their worker stopped reporting, and fails those that have
 // used all their attempts. It returns how many it found.
 func (s *Store) Recover(ctx context.Context) (int, error) {
-	return recoverScript.Run(ctx, s.redis, []string{queueKey, runningKey},
-		jobPrefix, s.after(0), maxAttempts, CodeInternal).Int()
+	return recoverScript.Run(ctx, s.redis, []string{runningKey},
+		jobPrefix, s.after(0), maxAttempts, CodeInternal, queuePrefix).Int()
 }
 
 var rateScript = redis.NewScript(`

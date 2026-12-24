@@ -9,6 +9,8 @@ export interface ToolJob {
 export interface ToolProgress {
   percent?: number;
   step?: number;
+  /** Set while the tool does something other than its verb, such as "Uploading". */
+  action?: string;
 }
 
 /** Turns files into one new file. Return a ZIP when a tool makes several. */

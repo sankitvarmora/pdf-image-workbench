@@ -72,6 +72,8 @@ type Config struct {
 	Concurrency int
 	WorkDir     string
 	ScanAddr    string
+	Engine      string
+	Sandbox     string
 }
 
 // Load reads the environment and reports every problem at once.
@@ -100,6 +102,8 @@ func Load() (Config, error) {
 		Concurrency:   r.number("WORKER_CONCURRENCY", 2),
 		WorkDir:       r.text("WORK_DIR", os.TempDir()),
 		ScanAddr:      r.text("CLAMD_ADDR", ""),
+		Engine:        r.text("WORKER_ENGINE", "go"),
+		Sandbox:       r.text("SANDBOX_SOCKET", ""),
 	}
 	cfg.S3.PublicEndpoint = r.text("S3_PUBLIC_ENDPOINT", cfg.S3.Endpoint)
 	for _, text := range r.list("TRUSTED_PROXIES", "") {

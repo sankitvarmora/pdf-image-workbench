@@ -46,6 +46,8 @@ export interface ToolPageProps<Options> {
   accept: string;
   /** Accepted types in words, such as "PDF, JPG or PNG". */
   acceptLabel: string;
+  /** The line under the title of the drop zone. Defaults to `acceptLabel`. */
+  help?: string;
   /** Plural name for the files, such as "PDFs" or "images". */
   fileNoun: string;
   /** Set to 1 for a tool that takes one file. Can't go over the limit for the site. */
@@ -78,7 +80,8 @@ export interface ToolPageProps<Options> {
 
   /**
    * Required for a tool that sends files anywhere: what is sent, where, and when it is
-   * deleted. It replaces "Your files stay on your device".
+   * deleted. It replaces "Your files stay on your device", and shows again under the button.
+   * Use the one in lib/server-job.ts.
    */
   serverNotice?: string;
 }
@@ -86,7 +89,7 @@ export interface ToolPageProps<Options> {
 type Job =
   | { status: 'idle' }
   | { status: 'processing'; progress: ToolProgress }
-  | { status: 'error'; message: string; percent?: number }
+  | { status: 'error'; message: string; progress: ToolProgress }
   | { status: 'done'; output: File; result?: DownloadResult; saved: boolean };
 
 const idle: Job = { status: 'idle' };
@@ -96,6 +99,7 @@ export function ToolPage<Options>({
   tool,
   accept,
   acceptLabel,
+  help,
   fileNoun,
   maxFiles: ownMaxFiles = limits.maxFiles,
   minFiles = 1,
@@ -269,7 +273,7 @@ export function ToolPage<Options>({
       if (signal.aborted) return;
       setJob({
         status: 'error',
-        percent: progress.percent,
+        progress,
         message:
           error instanceof ToolError
             ? error.message
@@ -309,13 +313,14 @@ export function ToolPage<Options>({
     }
 
     if (job.status === 'error') {
-      const at = job.percent === undefined ? '' : ` at ${Math.round(job.percent)}%`;
+      const { percent, action = verb.working } = job.progress;
+      const at = percent === undefined ? '' : ` at ${Math.round(percent)}%`;
       return (
         <ProgressState
           status="error"
-          title={`${verb.working} stopped${at}`}
+          title={`${action} stopped${at}`}
           fileName={inputName}
-          percent={job.percent}
+          percent={percent}
           message={job.message}
           actionLabel="Try again"
           onAction={start}
@@ -329,7 +334,7 @@ export function ToolPage<Options>({
       return (
         <ProgressState
           status="processing"
-          title={verb.working}
+          title={job.progress.action ?? verb.working}
           fileName={inputName}
           percent={job.progress.percent}
           steps={steps}
@@ -346,6 +351,7 @@ export function ToolPage<Options>({
           accept={accept}
           acceptLabel={acceptLabel}
           multiple={maxFiles > 1}
+          help={help}
           title={maxFiles > 1 ? `Drop your ${fileNoun} here` : 'Drop your file here'}
           onFiles={addFiles}
           error={problem}
@@ -370,7 +376,7 @@ export function ToolPage<Options>({
         panel={
           <OptionsPanel
             summary={describeOptions?.(options)}
-            note={blocker}
+            note={blocker ?? serverNotice}
             action={
               <Button size="lg" className="w-full" disabled={blocker !== undefined} onClick={start}>
                 <tool.icon aria-hidden="true" />

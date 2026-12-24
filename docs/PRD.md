@@ -126,7 +126,7 @@ The site is **100% free for everyone**. There is no login, no signup, no paid pl
 | JPG/PNG/WebP/HEIC → PDF | Page size, margins, orientation, one file or many | 🖥️ | **MVP** |
 | PDF → JPG/PNG | All pages or selected; DPI choice; ZIP download | 🖥️ | **MVP** |
 | Image format converter | JPG ↔ PNG ↔ WebP ↔ AVIF; HEIC → JPG | 🖥️ | **MVP** |
-| Word → PDF | DOCX | ☁️ (V2: try local) | V1 |
+| Word → PDF | DOCX, DOC | ☁️ (V2: try local) | V1 |
 | PDF → Word | DOCX with layout kept; OCR option for scans | ☁️ | V1 |
 | Excel ↔ PDF, PPT ↔ PDF | | ☁️ | V1 |
 | HTML / URL → PDF | | ☁️ | V2 |
@@ -204,7 +204,7 @@ All AI tools are ☁️, opt-in, and come with a clear notice: "This file will b
 
 | Page | Purpose | Key elements | Release |
 |---|---|---|---|
-| **Home** | Get to a tool in one click; build trust | Search bar ("What do you want to do?"); top 8 tools; category tabs; exam photo shortcut; privacy badge + 1-line explainer; trust line ("All tools free. No signup. Files processed in your browser."); speed claim; language switch; testimonials; no pop-ups | MVP |
+| **Home** | Get to a tool in one click; build trust | Search bar ("What do you want to do?"); top 8 tools; category tabs; exam photo shortcut; privacy badge + 1-line explainer; trust line ("All tools free. No account. The same for everyone."); speed claim; language switch; testimonials; no pop-ups | MVP |
 | **All tools / category hubs** | Discovery and SEO | Filterable grid; 🖥️/☁️ icon per tool; "New" tags | MVP |
 | **Tool page** (template) | Do one job | H1 with the task; drop zone above the fold; options panel; process button; result and download; "Next tool" suggestions; short how-to, FAQ and related tools below the fold (SEO); privacy badge | MVP |
 | **Exam preset pages** | Capture high-intent exam searches | Preset auto-applied; official specs table with a source link and "last verified" date; disclaimer to check the official notification | MVP |

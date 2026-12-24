@@ -4,7 +4,7 @@
 
 A privacy-first website of PDF and image tools, built for India first. Most tools run in the user's browser, so files never leave the device. The Go API is only for work a browser can't do well. "Papertuck" is a working name.
 
-**Status:** shared layout, reusable components, the `ToolPage` template and the home page are built. The first real tool, Merge PDF, is live at `/merge-pdf`. The API has a job service with one tool (`merge-pdf`), which the website doesn't use yet.
+**Status:** shared layout, reusable components, the `ToolPage` template and the home page are built. Live tools: Merge PDF (in the browser), and Word, Excel and PowerPoint to PDF, PDF to Word and OCR PDF (on the server, through the job API).
 
 Read before building:
 
@@ -30,7 +30,8 @@ Read before building:
 ```
 api/                  Go service
   main.go             The API: config, server start and shutdown
-  cmd/worker/         The worker: takes jobs from the queue
+  cmd/worker/         The worker: takes jobs from one queue
+  cmd/sandbox/        Runs LibreOffice or Tesseract for one worker, in a container with no network
   internal/config/    Settings from the environment, and limits.json
   internal/httpx/     Router, middleware, handlers, error answers
   internal/jobs/      Job type, and its state, queue and rate limits in Redis
@@ -56,6 +57,7 @@ web/
   lib/home-content.ts Home page FAQ and quotes
   lib/tool-content.ts How-to steps and FAQ for each tool, by slug
   lib/tool-job.ts     Types for a tool's process function, and ToolError
+  lib/server-job.ts   Runs a tool on our server: upload, polling, download, cancel
   lib/worker-job.ts   Runs a tool's work in a Web Worker
   lib/pdf/read-pdf.ts Page count and preview of a PDF, for `readFile`
   lib/image/read-image.ts Small preview of a picture, for `readFile`
@@ -101,7 +103,7 @@ web/
 - When you add or change a component, show every state in `app/dev/components/gallery.tsx` and check light, dark and 320px wide.
 - Icons are functions, so a Server Component can't pass a `Tool` to a Client Component. Pass the slug, or import the registry in the client file.
 - Leave `partialPrefetching` off in `next.config.ts`. With it on, unknown addresses return 200 instead of 404.
-- The footer says "Your files stay on your device." That must stay true for every live tool. Change the line before shipping a tool that uses a server.
+- Privacy lines on the home page and in the footer must be true for every live tool, and some use the server. See `DESIGN.md` section 12.
 
 ### ToolPage
 
@@ -145,6 +147,8 @@ export function MergePdf() {
 - The done screen suggests next tools and passes them the finished file. `ToolPage` does this by itself. `nextSlugs` in `lib/tools.ts` sets which tools and their order. Live tools come first, and planned ones show "Not ready yet".
 - Results over 20 MB move to IndexedDB (`lib/disk-files.ts`) and are deleted when the tab closes. Don't store files anywhere else.
 - A tool that sends files anywhere must set `serverNotice`: what is sent, where, and when it is deleted. Otherwise the page says "Your files stay on your device".
+- For a server tool: call `runServerJob` in `process`, and pass `serverNotice` and `serverSteps(...)` from `lib/server-job.ts`. Set `onServer: true` in `lib/tools.ts`, which adds it to the list on the home page. `features/office-to-pdf` is the example. Set `showsPercent` only if the Go tool reports real progress.
+- While a tool does something other than its verb, report `action` in `onProgress`, such as "Uploading". It becomes the title.
 - Import `lib/tool-content.ts` only from Server Components, so its text stays out of the browser's JavaScript. FAQ answers must be true of the built tool. A test fails if a live tool has no entry.
 - `ToolSeo` also writes the FAQ structured data.
 
@@ -167,6 +171,8 @@ export function MergePdf() {
 - Prefer table-driven tests next to the code.
 - To add a server tool: write a `Tool` in `internal/tools/` with the slug from `web/lib/tools.ts`, and add it to `All`. `Run` returns a `jobs.Failure` for a problem the person can fix. The worker does the rest: download, scan, time limit, upload, deletion.
 - A tool runs in a process of its own, which the worker starts from its own program. Don't run tools in the worker's process, and don't give them our environment.
+- Set the tool's `Engine`. A tool that starts other programs belongs in a sandbox (`office` or `ocr`), never in `GoEngine`. Its programs go in that target of `api/Dockerfile`. Never give a sandbox a network or keys, or let two workers share one.
+- Tests of real engines skip themselves where the programs aren't installed. Run them in the images: see `api/README.md`.
 - Storage keys must start with `job.Prefix()`. The sweep reads the time in it to delete files, so a file with another key stays for ever.
 - Only the latest attempt of a job may change it. Change jobs through `jobs.Store`, never with other Redis commands.
 - After a change in `web/src/config/limits.ts`, run `npm run export-limits` in `web/`. A test fails if you forget.
@@ -184,7 +190,7 @@ In `/web`:
 | Command | Does |
 |---|---|
 | `npm install` | Install dependencies |
-| `npm run dev` | Dev server on http://localhost:3000. Component gallery at `/dev/components`, dummy tool at `/dev/tool-page` |
+| `npm run dev` | Dev server on http://localhost:3000. Server tools also need the API, at `NEXT_PUBLIC_API_URL` (default http://localhost:8080). Component gallery at `/dev/components`, dummy tool at `/dev/tool-page` |
 | `npm run copy-pdfjs` | Copy PDF.js files to `public/pdfjs/`. `dev` and `build` run it for you |
 | `npm run export-limits` | Copy `src/config/limits.ts` to the API |
 | `npm run lint` | ESLint, warnings fail |
@@ -201,6 +207,7 @@ In `/api`:
 | Command | Does |
 |---|---|
 | `docker compose up --build` | The whole job service on http://localhost:8080. Check: `curl localhost:8080/readyz` |
+| `docker compose up --build api office-worker office-sandbox` | Only one engine |
 | `docker compose down -v` | Stop it, and delete its files |
 | `go run .` | Only the API. Needs Redis and S3, see `.env.example` |
 | `go run ./cmd/worker` | Only the worker. Needs the same |

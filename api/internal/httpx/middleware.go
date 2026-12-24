@@ -24,7 +24,7 @@ func (s *Server) allowOrigins(next http.Handler) http.Handler {
 			header.Set("Access-Control-Allow-Origin", origin)
 			header.Set("Access-Control-Expose-Headers", "Retry-After")
 			if r.Method == http.MethodOptions {
-				header.Set("Access-Control-Allow-Methods", "GET, POST")
+				header.Set("Access-Control-Allow-Methods", "GET, POST, DELETE")
 				header.Set("Access-Control-Allow-Headers", "Authorization, Content-Type")
 				header.Set("Access-Control-Max-Age", "3600")
 				w.WriteHeader(http.StatusNoContent)

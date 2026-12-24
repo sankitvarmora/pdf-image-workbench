@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/sankitvarmora/pdf-image-workbench/api/internal/jobs"
+	"github.com/sankitvarmora/pdf-image-workbench/api/internal/storage"
 )
 
 type jobError struct {
@@ -35,7 +36,7 @@ func newJobResponse(job jobs.Job, token string) jobResponse {
 		ExpiresAt: job.ExpiresAt.UTC(),
 	}
 	if job.Status == jobs.Failed {
-		response.Error = &jobError{job.Failure, job.Failure.Message()}
+		response.Error = &jobError{job.Failure, job.Failure.Message(job.Files)}
 	}
 	return response
 }
@@ -68,7 +69,7 @@ func (s *Server) handleDownload(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, problemNotFound)
 		return
 	}
-	name := s.Tools[job.Tool].OutputName
+	name, _ := s.Tools[job.Tool].Output(job.Options)
 	link, err := s.Storage.SignedURL(r.Context(), job.OutputKey(), name, ttl)
 	if err != nil {
 		serverError(w, r, "sign download", err)
@@ -76,6 +77,24 @@ func (s *Server) handleDownload(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, "application/json",
 		downloadResponse{link, name, now.Add(ttl).UTC().Truncate(time.Second)})
+}
+
+// handleDelete stops a job and deletes its files, for when the person cancels.
+func (s *Server) handleDelete(w http.ResponseWriter, r *http.Request) {
+	job, ok := s.findJob(w, r)
+	if !ok {
+		return
+	}
+	// The job goes first, so no worker starts on files that are gone.
+	err := s.Jobs.Delete(r.Context(), job)
+	if err == nil {
+		err = storage.DeletePrefix(r.Context(), s.Storage, job.Prefix())
+	}
+	if err != nil {
+		serverError(w, r, "delete job", err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // findJob reads the job for its owner. A wrong token gets the same answer as a wrong id, so

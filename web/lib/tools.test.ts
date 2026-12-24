@@ -71,11 +71,11 @@ describe('searchTools', () => {
   const names = (query: string) => searchTools(query).map((tool) => tool.name);
 
   it('ignores case, spaces and word order', () => {
-    expect(names('  WORD pdf ')).toEqual(['PDF to Word']);
+    expect(names('  WORD pdf ')).toEqual(['PDF to Word', 'Word to PDF']);
   });
 
   it('returns everything for an empty query and nothing for no match', () => {
     expect(searchTools(' ')).toHaveLength(tools.length);
-    expect(searchTools('spreadsheet')).toHaveLength(0);
+    expect(searchTools('calendar')).toHaveLength(0);
   });
 });
