@@ -1,7 +1,7 @@
-import { cva } from 'class-variance-authority';
+import { cva, type VariantProps } from 'class-variance-authority';
+import { cn } from '@/lib/utils';
 
-// Kept out of button.tsx, a client file, so Server Components can call it for links.
-export const buttonVariants = cva(
+const variants = cva(
   'inline-flex cursor-pointer items-center justify-center gap-2.5 rounded-sm border border-transparent font-semibold whitespace-nowrap transition-colors duration-120 disabled:cursor-not-allowed disabled:text-disabled-ink aria-busy:cursor-progress [&_svg]:size-5',
   {
     variants: {
@@ -37,3 +37,16 @@ export const buttonVariants = cva(
     defaultVariants: { variant: 'primary', size: 'md', error: false },
   },
 );
+
+export type ButtonVariantProps = VariantProps<typeof variants>;
+
+/**
+ * Button classes, for links that look like buttons. Kept out of button.tsx, a client file,
+ * so Server Components can call it. `cn` drops base classes that a variant overrides.
+ */
+export function buttonVariants({
+  className,
+  ...props
+}: ButtonVariantProps & { className?: string } = {}): string {
+  return cn(variants(props), className);
+}

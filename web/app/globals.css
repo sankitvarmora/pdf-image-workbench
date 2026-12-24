@@ -28,6 +28,11 @@
     outline-offset: 3px;
   }
 
+  /* Locks page scroll behind the phone menu and other modals. */
+  html:has(dialog:modal) {
+    overflow: hidden;
+  }
+
   .lucide {
     stroke-width: 1.5;
     stroke-linecap: square;

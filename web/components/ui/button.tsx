@@ -1,14 +1,12 @@
 'use client';
 
-import type { VariantProps } from 'class-variance-authority';
 import { RotateCw } from 'lucide-react';
 import type { ComponentProps, MouseEvent } from 'react';
-import { buttonVariants } from '@/components/ui/button-variants';
+import { buttonVariants, type ButtonVariantProps } from '@/components/ui/button-variants';
 import { Spinner } from '@/components/ui/spinner';
-import { cn } from '@/lib/utils';
 
 type ButtonProps = ComponentProps<'button'> &
-  VariantProps<typeof buttonVariants> & {
+  ButtonVariantProps & {
     /** Shows a spinner and ignores presses. Change the label too, such as "Compressing". */
     loading?: boolean;
   };
@@ -38,7 +36,7 @@ function Button({
       type={type}
       aria-busy={loading || undefined}
       onClick={handleClick}
-      className={cn(buttonVariants({ variant, size, error }), className)}
+      className={buttonVariants({ variant, size, error, className })}
     >
       {loading && <Spinner />}
       {error && !loading && <RotateCw aria-hidden="true" />}

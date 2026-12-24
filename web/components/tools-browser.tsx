@@ -1,0 +1,159 @@
+'use client';
+
+import { useId, useRef, useState, type KeyboardEvent } from 'react';
+import { ToolCard } from '@/components/tool-card';
+import { Input } from '@/components/ui/input';
+import { categoryClasses } from '@/lib/category-classes';
+import {
+  categories,
+  searchTools,
+  toolsInCategory,
+  type Category,
+  type CategoryId,
+  type Tool,
+} from '@/lib/tools';
+import { cn } from '@/lib/utils';
+
+type TabId = 'all' | CategoryId;
+
+const tabs: readonly { id: TabId; name: string }[] = [{ id: 'all', name: 'All' }, ...categories];
+
+/** Tabs and the tools grid, with an optional search field. */
+export function ToolsBrowser({
+  search = false,
+  initialQuery = '',
+  initialCategory = 'all',
+}: {
+  search?: boolean;
+  initialQuery?: string;
+  initialCategory?: TabId;
+}) {
+  const id = useId();
+  const [query, setQuery] = useState(initialQuery);
+  const [active, setActive] = useState<TabId>(initialCategory);
+  const tabRefs = useRef(new Map<TabId, HTMLButtonElement>());
+
+  const matches = searchTools(query);
+  const groups = categories
+    .filter((category) => active === 'all' || category.id === active)
+    .map((category) => ({ category, tools: toolsInCategory(category.id, matches) }))
+    .filter((group) => group.tools.length > 0);
+  const count = groups.reduce((total, group) => total + group.tools.length, 0);
+
+  function handleKeyDown(event: KeyboardEvent) {
+    const index = tabs.findIndex((tab) => tab.id === active);
+    const next = {
+      ArrowRight: (index + 1) % tabs.length,
+      ArrowLeft: (index - 1 + tabs.length) % tabs.length,
+      Home: 0,
+      End: tabs.length - 1,
+    }[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    setActive(tabs[next].id);
+    tabRefs.current.get(tabs[next].id)?.focus();
+  }
+
+  return (
+    <div>
+      {search && (
+        <div className="mb-8 max-w-xl">
+          <Input
+            type="search"
+            label="Find a tool"
+            placeholder="Try merge, resize or Word"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+          <p role="status" className="sr-only">
+            {query && (count === 1 ? '1 tool found' : `${count} tools found`)}
+          </p>
+        </div>
+      )}
+
+      {/* The padding keeps focus rings from being cut off by the scroll box. */}
+      <div className="-m-2 overflow-x-auto p-2">
+        <div
+          role="tablist"
+          aria-label="Tool categories"
+          onKeyDown={handleKeyDown}
+          className="flex min-w-max border-b border-line"
+        >
+          {tabs.map((tab) => {
+            const selected = tab.id === active;
+            return (
+              <button
+                key={tab.id}
+                ref={(node) => {
+                  if (node) tabRefs.current.set(tab.id, node);
+                  else tabRefs.current.delete(tab.id);
+                }}
+                type="button"
+                role="tab"
+                id={`${id}-${tab.id}`}
+                aria-selected={selected}
+                aria-controls={`${id}-panel`}
+                tabIndex={selected ? 0 : -1}
+                onClick={() => setActive(tab.id)}
+                className={cn(
+                  '-mb-px h-12 cursor-pointer border-b-3 px-3.5 font-semibold transition-colors duration-120 sm:px-5',
+                  selected
+                    ? 'border-primary text-ink'
+                    : 'border-transparent text-ink-muted hover:border-control hover:bg-sunken hover:text-ink',
+                )}
+              >
+                {tab.name}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div
+        role="tabpanel"
+        id={`${id}-panel`}
+        aria-labelledby={`${id}-${active}`}
+        className="mt-8 space-y-8 sm:space-y-12"
+      >
+        {groups.map((group) => (
+          <CategoryGroup key={group.category.id} {...group} />
+        ))}
+        {groups.length === 0 && (
+          <p className="text-body-lg text-ink-muted">
+            No tools match that. Try another word, or choose All.
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function CategoryGroup({ category, tools }: { category: Category; tools: readonly Tool[] }) {
+  const Icon = category.icon;
+  return (
+    <section
+      aria-label={category.linkLabel}
+      className="grid sm:grid-cols-2 sm:gap-5 lg:grid-cols-3"
+    >
+      <div
+        className={cn(
+          'flex items-center justify-between gap-4 rounded-t-md px-4 py-3.5 text-on-category sm:flex-col sm:items-start sm:rounded-md sm:p-6',
+          categoryClasses[category.id].fill,
+        )}
+      >
+        <Icon aria-hidden="true" className="size-6 max-sm:order-last sm:size-11" />
+        <div>
+          <h3 className="text-h4 sm:text-h2">{category.name}</h3>
+          <p className="text-label max-sm:hidden">{category.description}</p>
+        </div>
+      </div>
+      <ul className="contents">
+        {tools.map((tool) => (
+          <li key={tool.slug}>
+            <ToolCard tool={tool} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}

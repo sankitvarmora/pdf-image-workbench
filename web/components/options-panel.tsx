@@ -1,0 +1,61 @@
+'use client';
+
+import { ChevronUp, SlidersHorizontal } from 'lucide-react';
+import { useId, useState, type ReactNode } from 'react';
+import { cn } from '@/lib/utils';
+
+/**
+ * A tool's settings with its main button. A card beside the files from 1024px up.
+ * Below that, a bar that sticks to the bottom of the screen and opens upwards, so place
+ * it last in the tool's layout.
+ */
+export function OptionsPanel({
+  title = 'Options',
+  summary,
+  action,
+  children,
+}: {
+  title?: string;
+  /** The current settings in a few words, shown on the closed phone bar. */
+  summary: string;
+  /** The main button. Give it `size="lg"` and `className="w-full"`. */
+  action: ReactNode;
+  children: ReactNode;
+}) {
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  return (
+    <section
+      aria-labelledby={`${id}-title`}
+      className="border-line bg-surface max-lg:sticky max-lg:bottom-0 max-lg:z-20 max-lg:border-t max-lg:border-ink max-lg:px-5 max-lg:pt-2 max-lg:pb-4 lg:rounded-md lg:border lg:p-7"
+    >
+      <h2 id={`${id}-title`} className="text-h3 max-lg:sr-only">
+        {title}
+      </h2>
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={`${id}-options`}
+        onClick={() => setOpen(!open)}
+        className="flex min-h-13 w-full cursor-pointer items-center gap-3 text-left lg:hidden"
+      >
+        <SlidersHorizontal aria-hidden="true" className="size-6 text-primary" />
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold">{title}</span>
+          <span className="block truncate text-small text-ink-muted">{summary}</span>
+        </span>
+        <ChevronUp aria-hidden="true" className={cn('size-6', open && 'rotate-180')} />
+      </button>
+      <div
+        id={`${id}-options`}
+        className={cn(
+          'space-y-6 max-lg:max-h-[50dvh] max-lg:overflow-y-auto max-lg:py-4 lg:mt-6',
+          !open && 'max-lg:hidden',
+        )}
+      >
+        {children}
+      </div>
+      <div className="max-lg:mt-2 lg:mt-6 lg:border-t lg:border-line lg:pt-6">{action}</div>
+    </section>
+  );
+}

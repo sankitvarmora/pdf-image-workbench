@@ -4,7 +4,7 @@
 
 A privacy-first website of PDF and image tools, built for India first. Most tools run in the user's browser, so files never leave the device. The Go API is only for work a browser can't do well, plus accounts and billing later. "Papertuck" is a working name.
 
-**Status:** skeleton only. No tool is built yet.
+**Status:** shared layout and reusable components are built. No tool is built yet.
 
 Read before building:
 
@@ -35,9 +35,14 @@ docs/                 PRD, architecture, design system, design images
 web/
   app/                Routes, layouts and global CSS only
   components/ui/      shadcn/ui primitives, restyled with our tokens
+  app/[slug]/         "Not ready yet" page for planned tools and unbuilt site pages
+  app/dev/components/ Gallery of every component state (development only)
   components/         Shared components made from the primitives
+  components/layout/  Header, mega menu, phone menu, footer
   features/<tool>/    One folder per tool (create with the first tool)
   lib/                Helpers with no UI
+  lib/tools.ts        The tools registry
+  lib/site.ts         Site name and the non-tool pages the layout links to
   styles/tokens.css   Color tokens, light and dark
   tailwind.config.js  Maps tokens to Tailwind classes
 ```
@@ -60,6 +65,17 @@ web/
 - Links that look like buttons: put `buttonVariants()` from `@/components/ui/button-variants` on a `<Link>`.
 - Self-host fonts, scripts and engines. Never send file names or contents anywhere.
 
+### Tools and shared components
+
+- `lib/tools.ts` is the only list of tools. The navbar, phone menu, footer, home grid, all-tools page and `[slug]` route all read from it. Never list tools anywhere else.
+- To ship a tool: add `app/<slug>/page.tsx` and change its `status` from `planned` to `live`. For a site page, add its route and take it out of `sitePages` in `lib/site.ts`.
+- Category colors come from `lib/category-classes.ts`, because Tailwind can't find names built from pieces.
+- Build tool pages from `FileDropzone`, `FileThumbnail`, `OptionsPanel` (with `Input`, `Select` and `Toggle`), then `ProgressState`, then `DownloadState` in the same place.
+- When you add or change a component, show every state in `app/dev/components/gallery.tsx` and check light, dark and 320px wide.
+- Icons are functions, so a Server Component can't pass a `Tool` to a Client Component. Pass the slug, or import the registry in the client file.
+- Leave `partialPrefetching` off in `next.config.ts`. With it on, unknown addresses return 200 instead of 404.
+- The footer says "Your files stay on your device." That must stay true for every live tool. Change the line before shipping a tool that uses a server.
+
 ### Go
 
 - Format with `gofmt`. Keep handlers small and in `internal/`.
@@ -77,7 +93,7 @@ In `/web`:
 | Command | Does |
 |---|---|
 | `npm install` | Install dependencies |
-| `npm run dev` | Dev server on http://localhost:3000 |
+| `npm run dev` | Dev server on http://localhost:3000. Component gallery at `/dev/components` |
 | `npm run lint` | ESLint, warnings fail |
 | `npm run typecheck` | TypeScript only |
 | `npm test` | Vitest |
