@@ -101,7 +101,7 @@ export const tools: readonly Tool[] = [
     accepts: ['pdf'],
     description: 'Join several PDFs into one',
     intro: 'Join several PDFs into one file, in the order you want.',
-    status: 'planned',
+    status: 'live',
   },
   {
     name: 'Split PDF',

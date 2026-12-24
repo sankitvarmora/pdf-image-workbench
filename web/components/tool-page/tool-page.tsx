@@ -1,6 +1,13 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type ComponentType } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  type ComponentType,
+} from 'react';
 import { DownloadState, type DownloadResult } from '@/components/download-state';
 import { FileDropzone } from '@/components/file-dropzone';
 import { OptionsPanel } from '@/components/options-panel';
@@ -13,6 +20,7 @@ import { Toast } from '@/components/ui/toast';
 import { describeRejected, splitFiles, type FileProblem } from '@/lib/accept-files';
 import { downloadFile } from '@/lib/download';
 import { countFiles } from '@/lib/format';
+import { takeFiles } from '@/lib/pending-files';
 import { ToolError, type ProcessFiles, type ToolProgress } from '@/lib/tool-job';
 import type { Tool } from '@/lib/tools';
 import { limits } from '@/src/config/limits';
@@ -42,7 +50,10 @@ export interface ToolPageProps<Options> {
   minFiles?: number;
   /** Turn on when the order of the files changes the result. */
   reorderable?: boolean;
-  /** Reads page counts and previews. Throw if the file is damaged. */
+  /**
+   * Reads page counts and previews. Throw if the file is damaged. The message of a
+   * ToolError shows on the file, so keep it to a few words.
+   */
   readFile?: (file: File) => Promise<FileInfo>;
 
   /** The fields in the options panel. Leave out for a tool with no settings. */
@@ -121,11 +132,11 @@ export function ToolPage<Options>({
 
   const dismissRemoved = useCallback(() => setRemoved(undefined), []);
 
-  function addFiles(incoming: File[], earlierProblem?: FileProblem) {
+  function addFiles(incoming: File[], earlierProblem?: FileProblem, current = files) {
     if (incoming.length === 0) return;
     const check = splitFiles(incoming, accept);
     const { accepted } = check;
-    const added = accepted.slice(0, maxFiles - files.length);
+    const added = accepted.slice(0, maxFiles - current.length);
 
     if (added.length < accepted.length) {
       setProblem({
@@ -140,7 +151,7 @@ export function ToolPage<Options>({
       nextId.current += 1;
       return { id: `file-${nextId.current}`, file, status: readFile ? 'loading' : 'ready' };
     });
-    setFiles([...files, ...items]);
+    setFiles([...current, ...items]);
 
     items.forEach(readItem);
   }
@@ -158,9 +169,20 @@ export function ToolPage<Options>({
             ? { ...info, status: 'error', error: `Over ${limits.maxPages} pages` }
             : { ...info, status: 'ready' },
         ),
-      () => update({ status: 'error' }),
+      (error: unknown) =>
+        update({ status: 'error', error: error instanceof ToolError ? error.message : undefined }),
     );
   }
+
+  // A file dropped on the home page. This also runs when Next.js shows a page again.
+  const addPendingFiles = useEffectEvent(() => {
+    const pending = takeFiles(tool.slug);
+    if (pending.length === 0) return;
+    setJob(idle);
+    // After a finished job, these start a new one.
+    addFiles(pending, undefined, job.status === 'idle' ? files : []);
+  });
+  useEffect(() => queueMicrotask(addPendingFiles), []);
 
   function removeFile(id: string) {
     const index = files.findIndex((item) => item.id === id);

@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { isAccepted, type FileProblem } from '@/lib/accept-files';
 import { categoryClasses } from '@/lib/category-classes';
 import { formatBytes } from '@/lib/format';
+import { passFiles } from '@/lib/pending-files';
 import { toolHref, toolsForFile, type FileKind } from '@/lib/tools';
 import { cn } from '@/lib/utils';
 
@@ -29,7 +30,7 @@ const samples = [
 
 const maxSuggestions = 6;
 
-/** Takes any file and suggests tools for it. The file is never read or sent. */
+/** Takes any file and suggests tools for it. The tool gets the file, and it is never sent. */
 export function HomeDropzone() {
   const [file, setFile] = useState<File>();
   const [error, setError] = useState<FileProblem>();
@@ -124,6 +125,9 @@ function Suggestions({ file, onReset }: { file: File; onReset: () => void }) {
           <li key={tool.slug}>
             <Link
               href={toolHref(tool)}
+              onNavigate={() => {
+                if (tool.status === 'live') passFiles(tool.slug, [file]);
+              }}
               className={cn(
                 'flex min-h-15 items-center gap-3 rounded-md border border-line p-2 font-semibold inset-ring inset-ring-transparent transition-colors duration-120',
                 categoryClasses[tool.category].card,

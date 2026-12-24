@@ -4,7 +4,7 @@
 
 A privacy-first website of PDF and image tools, built for India first. Most tools run in the user's browser, so files never leave the device. The Go API is only for work a browser can't do well. "Papertuck" is a working name.
 
-**Status:** shared layout, reusable components, the `ToolPage` template and the home page are built. No real tool is built yet.
+**Status:** shared layout, reusable components, the `ToolPage` template and the home page are built. The first real tool, Merge PDF, is live at `/merge-pdf`.
 
 Read before building:
 
@@ -43,12 +43,17 @@ web/
   components/layout/  Header, mega menu, phone menu, footer
   components/home/    Home page sections
   components/tool-page/ ToolPage template, and ToolSeo for the how-to and FAQ
-  features/<tool>/    One folder per tool (create with the first tool)
+  features/<tool>/    One folder per tool. `merge-pdf` is the example to follow
   lib/                Helpers with no UI
   lib/tools.ts        The tools registry
   lib/home-content.ts Home page FAQ and quotes
   lib/tool-content.ts How-to steps and FAQ for each tool, by slug
   lib/tool-job.ts     Types for a tool's process function, and ToolError
+  lib/worker-job.ts   Runs a tool's work in a Web Worker
+  lib/pdf/read-pdf.ts Page count and preview of a PDF, for `readFile`
+  lib/file-name.ts    Makes a safe download name from what someone typed
+  lib/pending-files.ts Hands a file from the home page to a tool
+  scripts/copy-pdfjs.mjs Copies PDF.js files to public/pdfjs/ (not in Git)
   lib/site.ts         Site name and the non-tool pages the layout links to
   public/samples/     Our sample files for the home page drop zone
   src/config/limits.ts Usage limits, the same for every visitor and tool
@@ -77,7 +82,7 @@ web/
 ### Tools and shared components
 
 - `lib/tools.ts` is the only list of tools. The navbar, phone menu, footer, home grid, all-tools page and `[slug]` route all read from it. Never list tools anywhere else.
-- To ship a tool: add `app/<slug>/page.tsx`, add its how-to and FAQ to `lib/tool-content.ts`, and change its `status` from `planned` to `live`. For a site page, add its route and take it out of `sitePages` in `lib/site.ts`.
+- To ship a tool: add `app/<slug>/page.tsx`, add its search title and description, how-to and FAQ to `lib/tool-content.ts` (the page exports `metadata = toolMetadata(slug)`), and change its `status` from `planned` to `live`. For a site page, add its route and take it out of `sitePages` in `lib/site.ts`.
 - Each tool's `accepts` in `lib/tools.ts` decides which files the home page suggests it for. `popularSlugs` there sets the Popular tools row.
 - The home page has placeholders in [BRACKETS] in `lib/home-content.ts`. Replace them with real content before launch, never with made-up quotes or answers.
 - Next.js keeps pages you left in the document, hidden. When you search the document for an element, check `checkVisibility()`, and don't let `:has()` match a hidden page.
@@ -131,6 +136,15 @@ export function MergePdf() {
 - Import `lib/tool-content.ts` only from Server Components, so its text stays out of the browser's JavaScript. FAQ answers must be true of the built tool. A test fails if a live tool has no entry.
 - `ToolSeo` also writes the FAQ structured data.
 
+### Tool engines
+
+- Run heavy work in a Web Worker: `runWorker` in the tool, `handleJob` in `features/<tool>/<name>.worker.ts`. Cancel stops the worker. A `ToolError` thrown in the worker reaches the page with its message.
+- Keep the work itself in a file with no browser code, such as `features/merge-pdf/merge.ts`, so Vitest can test it.
+- Every tool that takes PDFs uses `readPdf` as its `readFile`. It turns away files with a password (even one that only blocks editing) and damaged files, and reads one file at a time.
+- PDF.js draws and reads, pdf-lib writes. Use PDF.js's legacy build, for older phones. PDF.js files are served from `/pdfjs/<version>/`, never from a CDN.
+- Don't use pdf-lib's `copyPages` or its error classes with `instanceof`. `copyPages` breaks links between pages, and `instanceof` never matches. `PageCopier` in `features/merge-pdf/` copies pages properly. Move it to `lib/pdf/` when a second tool needs it.
+- In a merged file, attachments, accessibility tags and signatures' validity are lost.
+
 ### Go
 
 - Format with `gofmt`. Keep handlers small and in `internal/`.
@@ -149,6 +163,7 @@ In `/web`:
 |---|---|
 | `npm install` | Install dependencies |
 | `npm run dev` | Dev server on http://localhost:3000. Component gallery at `/dev/components`, dummy tool at `/dev/tool-page` |
+| `npm run copy-pdfjs` | Copy PDF.js files to `public/pdfjs/`. `dev` and `build` run it for you |
 | `npm run lint` | ESLint, warnings fail |
 | `npm run typecheck` | TypeScript only |
 | `npm test` | Vitest |

@@ -73,7 +73,7 @@ async function returnFirstFile(files: File[], options: DummyOptions, job: ToolJo
   return new File([files[0]], `${options.name || 'merged'}.pdf`, { type: files[0].type });
 }
 
-/** Counts pages well enough for simple PDFs. Real tools will use PDF.js. */
+/** Counts pages well enough for simple PDFs. Real tools use lib/pdf/read-pdf.ts. */
 async function readFile(file: File) {
   const text = await file.text();
   if (!text.startsWith('%PDF-')) throw new Error('Not a PDF');

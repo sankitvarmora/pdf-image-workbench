@@ -1,0 +1,106 @@
+import type { FileInfo } from '@/components/tool-page/tool-page';
+import { ToolError } from '@/lib/tool-job';
+import { limits } from '@/src/config/limits';
+
+// PDF.js, loaded when the first PDF is added. The legacy build also runs in older browsers.
+type PdfJs = typeof import('pdfjs-dist/legacy/build/pdf.mjs');
+type PdfDocument = Awaited<ReturnType<PdfJs['getDocument']>['promise']>;
+
+/** Twice the size on the page, so it's sharp on phones. */
+const preview = { width: 400, height: 300, timeout: 10_000 };
+
+let engine: Promise<{ pdfjs: PdfJs; worker: InstanceType<PdfJs['PDFWorker']>; assets: string }>;
+let queue: Promise<unknown> = Promise.resolve();
+
+function loadEngine() {
+  engine ??= import('pdfjs-dist/legacy/build/pdf.mjs').then((pdfjs) => {
+    // Put there by scripts/copy-pdfjs.mjs.
+    const assets = `/pdfjs/${pdfjs.version}/`;
+    pdfjs.GlobalWorkerOptions.workerSrc = `${assets}pdf.worker.min.mjs`;
+    return {
+      pdfjs,
+      worker: new pdfjs.PDFWorker({ verbosity: pdfjs.VerbosityLevel.ERRORS }),
+      assets,
+    };
+  });
+  return engine;
+}
+
+/**
+ * Reads the page count and draws the first page, for a tool's `readFile`. Throws a
+ * ToolError when the file has a password, and another error when it's damaged.
+ */
+export function readPdf(file: File): Promise<FileInfo> {
+  // One at a time, because twenty at once would fill a phone's memory.
+  const result = queue.then(() => readNow(file));
+  queue = result.catch(() => {});
+  return result;
+}
+
+async function readNow(file: File): Promise<FileInfo> {
+  const { pdfjs, worker, assets } = await loadEngine();
+  const range = new pdfjs.PDFDataRangeTransport(file.size, null);
+  const task = pdfjs.getDocument({
+    range,
+    worker,
+    // Reads only the parts it needs, so a large file isn't loaded whole.
+    disableAutoFetch: true,
+    disableStream: true,
+    verbosity: pdfjs.VerbosityLevel.ERRORS,
+    cMapUrl: `${assets}cmaps/`,
+    standardFontDataUrl: `${assets}standard_fonts/`,
+    wasmUrl: `${assets}wasm/`,
+    iccUrl: `${assets}iccs/`,
+  });
+  const unreadable = new Promise<never>((_, reject) => {
+    range.requestDataRange = (begin, end) => {
+      file
+        .slice(begin, end)
+        .arrayBuffer()
+        .then((buffer) => range.onDataRange(begin, new Uint8Array(buffer)), reject);
+    };
+  });
+  unreadable.catch(() => {});
+
+  try {
+    return await Promise.race([readDocument(task.promise), unreadable]);
+  } catch (error) {
+    if (error instanceof pdfjs.PasswordException) throw hasPassword();
+    throw error;
+  } finally {
+    await task.destroy();
+  }
+}
+
+async function readDocument(opening: Promise<PdfDocument>): Promise<FileInfo> {
+  const document = await opening;
+  // Some files open without a password, but still need one to be changed.
+  const { info } = await document.getMetadata();
+  if ('EncryptFilterName' in info && info.EncryptFilterName) throw hasPassword();
+  const pages = document.numPages;
+  return {
+    pages,
+    preview: pages > limits.maxPages ? undefined : await drawFirstPage(document),
+  };
+}
+
+const hasPassword = () => new ToolError('Has a password. Unlock it first.');
+
+/** Undefined when the page can't be drawn. The file may still be fine to work with. */
+async function drawFirstPage(document: PdfDocument): Promise<Blob | undefined> {
+  const page = await document.getPage(1);
+  try {
+    const size = page.getViewport({ scale: 1 });
+    const scale = Math.min(preview.width / size.width, preview.height / size.height);
+    const viewport = page.getViewport({ scale });
+    const canvas = window.document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(viewport.width));
+    canvas.height = Math.max(1, Math.round(viewport.height));
+    const drawing = page.render({ canvas, viewport });
+    const timer = setTimeout(() => drawing.cancel(), preview.timeout);
+    await drawing.promise.finally(() => clearTimeout(timer));
+    return await new Promise((resolve) => canvas.toBlob((blob) => resolve(blob ?? undefined)));
+  } catch {
+    return undefined;
+  }
+}

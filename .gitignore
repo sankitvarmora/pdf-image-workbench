@@ -16,6 +16,9 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 
+# Copied from pdfjs-dist by web/scripts/copy-pdfjs.mjs
+/web/public/pdfjs/
+
 # Go
 bin/
 /api/api

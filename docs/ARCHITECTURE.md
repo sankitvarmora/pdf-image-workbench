@@ -120,7 +120,7 @@ All licences must be re-checked by the licence CI job (§3.3) whenever versions 
 
 | Tool | Release | Where | Implementation | Libraries (licence) |
 |---|---|---|---|---|
-| Merge PDF | MVP | 🖥️ | `PDFDocument.copyPages` into a new doc; streamed ZIP not needed | pdf-lib (MIT), PDF.js thumbnails (Apache-2.0) |
+| Merge PDF | MVP | 🖥️ | Own copier on top of pdf-lib's objects in a Web Worker, so links, bookmarks and forms survive (`copyPages` breaks them) | pdf-lib (MIT), PDF.js thumbnails (Apache-2.0) |
 | Split PDF | MVP | 🖥️ | Ranges / every N → multiple docs → ZIP | pdf-lib, fflate (MIT) |
 | Compress PDF | MVP | 🖥️ | 1) Walk image XObjects, decode, downsample (pica), re-encode with MozJPEG at a chosen quality. 2) qpdf: object streams + recompress streams + remove unused objects. 3) Strip metadata/thumbnails (optional) | pdf-lib, pica, jSquash MozJPEG (Apache-2.0), qpdf.wasm (Apache-2.0) |
 | Compress PDF to target size | MVP | 🖥️ | Binary search over image quality/DPI (max ~6 passes) until size ≤ target. If unreachable, return the best result plus a tip (grayscale, lower DPI) | Same as above |
