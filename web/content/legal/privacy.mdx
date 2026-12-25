@@ -1,0 +1,126 @@
+import { When } from '@/components/legal-page';
+import { countsUse } from '@/lib/analytics';
+import { checksForBots } from '@/lib/bot-check';
+import { siteName } from '@/lib/site';
+import { browserTools, listNames, serverTools } from '@/lib/tools';
+
+Effective from [DATE].
+
+This policy says what {siteName} handles when you use this website, why, and for how long. {siteName} is run by [LEGAL NAME OF THE PERSON OR COMPANY], [FULL ADDRESS], India (“we”, “us”).
+
+## In short
+
+- You don’t need an account, and we don’t ask for your name, email or phone number.
+- Some tools work in your browser, so we never receive your file. Others upload it to our server, and say so first.
+- We delete files from our server 1 hour after the job starts.
+- We set no cookies, show no ads and don’t follow you to other websites.
+
+## Your files
+
+**In your browser.** {listNames(browserTools)} work on your own device. We don’t receive the file, its name or its contents.
+
+**On our server.** {listNames(serverTools)} upload your file when you press the button. We use it only to make the file you asked for.
+
+- **What we receive:** the contents of the file, its size, and the options you chose, such as the language of a scan. Your browser doesn’t send the file’s name.
+- **How long we keep it:** we delete your upload when the work is done, and the finished file 1 hour after the job started. A check for old files runs every minute.
+- **If you stop early:** when you cancel, or close the tab while the tool is working, your browser asks our server to delete the files at once.
+
+Your file may contain personal data about you or other people. We don’t look for it, copy it out or keep it. Please upload other people’s data only if you’re allowed to.
+
+[How your files are handled](/about) explains each step.
+
+## Other information we handle
+
+### Your IP address
+
+Your device’s internet address reaches any website you open. We use it for the tools on our server, to stop one network from blocking everyone else.
+
+- We keep it with a count of recent requests, for up to 10 minutes.
+- We keep it, or the range it belongs to, with the random numbers of your recent jobs, until 1 hour after the last of those jobs started.
+- We don’t write it in the logs of our own program, and we don’t store it with your file.
+
+The companies that host the site may also log IP addresses, to run and protect their service: [HOSTING COMPANIES, WHAT THEY LOG, AND FOR HOW LONG].
+
+### Records of jobs on our server
+
+For each job we keep a random number, the name of the tool, your options, the number and total size of the files, and whether it worked. This is deleted 1 hour after the job started.
+
+Our logs keep the random number, the tool, the number of files, the time it took and the kind of error, for [HOW LONG LOGS ARE KEPT]. They have no file name, no contents and no IP address. We also keep a count of jobs per tool and day, for about a month.
+
+### What is saved on your device
+
+- **Your theme.** If you pick light or dark, your browser remembers it until you clear the site’s data. It never reaches us.
+- **Large results.** A finished file over 20 MB is kept in your browser’s storage until you close the tab.
+
+We don’t use either one to recognize you.
+
+<When is={countsUse}>
+
+### Counts of how the tools are used
+
+We count when a tool is started, finished, canceled or fails, and which tool a finished file is passed to. With each count goes only:
+
+- the name of the tool
+- a range for the total size of the files, such as “1 to 5 MB”
+- a range for the time it took, such as “3 to 10 s”
+- for a failure, whether we could explain it
+
+There is no cookie and no visitor number. The counts have no file name, contents, page address, browser or country, so we can’t tell who a count came from. They go to a program that we run ourselves, called Umami. As with any request, your IP address reaches that server, but it isn’t stored with the count.
+
+</When>
+
+<When is={!countsUse}>
+
+### Counts of how the tools are used
+
+We don’t count how you use the tools that work in your browser.
+
+</When>
+
+### Messages you send us
+
+If you write to us, we get your email address and what you wrote. We use them to answer you, and keep them for [HOW LONG EMAILS ARE KEPT].
+
+## Who else is involved
+
+- **Hosting:** the website, server and file storage run at [HOSTING COMPANIES], in [COUNTRY OR REGION]. They store data for us and may not use it for themselves.
+
+<When is={checksForBots}>
+
+- **Cloudflare Turnstile:** before an upload to our server, your browser loads a check from Cloudflare that tells people from programs. Cloudflare sees your IP address and information about your browser. It doesn’t get your file, its name or your options. This doesn’t happen for tools that work in your browser. See [Cloudflare’s privacy policy](https://www.cloudflare.com/privacypolicy/).
+
+</When>
+
+We don’t sell personal data. We share it with others only if the law requires it, such as after a valid order from a court or authority. We can only hand over what we still have, and files are gone after 1 hour.
+
+## Why we may use this data
+
+We process your file because you ask us to, by pressing the button on a page that says it will be uploaded. We use IP addresses to keep the service safe and available. [LAWYER: CONFIRM THE LEGAL BASIS UNDER THE DIGITAL PERSONAL DATA PROTECTION ACT, 2023.]
+
+## Your choices and rights
+
+- Use only the tools that work in your browser, and no file reaches us.
+- Press Cancel while a tool is working, and our server deletes your files.
+- You can ask us what personal data we hold about you, ask us to correct or erase it, take back your consent, or name someone to use these rights for you.
+
+Most of the time we have nothing to look up: we don’t know who sent a job, and its files and records are deleted about an hour after it started. We can find messages that you sent us.
+
+Write to [CONTACT EMAIL]. We answer within [NUMBER] days.
+
+## Complaints
+
+Our contact for complaints is [NAME OF THE GRIEVANCE OFFICER], [EMAIL], [ADDRESS].
+
+If you’re not happy with our answer, you can complain to the Data Protection Board of India. [LAWYER: CONFIRM THE WORDING AND THE STEPS.]
+
+## Children
+
+This site is for a general audience, and we don’t ask anyone’s age. If you’re under 18, ask a parent or guardian before you upload a file. [LAWYER: CONFIRM THE RULES FOR USERS UNDER 18.]
+
+## Security
+
+Uploads travel over an encrypted connection and are stored under random names. Each job has its own secret key, and the programs that open files have no internet connection. No system is perfectly safe. If something goes wrong with your data, we’ll tell the people affected and the authorities as the law requires.
+
+## Changes
+
+If we change this policy, we’ll put the new version here with a new date. If a change matters for how we handle your files, we’ll say so on the site before it starts.

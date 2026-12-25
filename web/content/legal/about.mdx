@@ -1,0 +1,64 @@
+import { When } from '@/components/legal-page';
+import { countsUse } from '@/lib/analytics';
+import { checksForBots } from '@/lib/bot-check';
+import { siteName } from '@/lib/site';
+import { browserTools, listNames, serverTools } from '@/lib/tools';
+
+{siteName} is a website of PDF and image tools. Every tool is free, for everyone, with the same limits. There are no accounts, no paid plans and nothing to sign up for.
+
+It is run by [LEGAL NAME OF THE PERSON OR COMPANY], from [CITY, STATE], India.
+
+Each tool works in one of two ways. The page of the tool always says which one, before you choose a file.
+
+## Tools that work in your browser
+
+These are {listNames(browserTools)}.
+
+- Your browser opens the file and makes the new one on your own device. The file isn’t uploaded, and we never receive it.
+- Close the tab and your files are cleared from the page.
+- A finished file over 20 MB is kept in your browser’s own storage, so the page doesn’t run out of memory. It’s deleted when you close the tab. If your browser crashes first, it’s deleted the next time you open one of our tools.
+
+## Tools that use our server
+
+These are {listNames(serverTools)}. They need programs that can’t run well in a browser. Their pages say “This tool uploads your file to our server”.
+
+1. **You press the button.** Only then does the upload start, over an encrypted connection. Choosing a file isn’t enough to send it.
+2. **We leave out the file’s name.** Our server gets the contents, but not what you called the file. It stores the file under a random number.
+3. **A program does the work.** It runs in a closed space with no internet connection, so nothing in your file can be sent on from there.
+4. **We delete your upload when the work is done.** Only the new file stays.
+5. **You get the new file.** Only the browser tab that sent the job can ask for it, with a secret key made for that job. Each download link stops working after 15 minutes at most.
+6. **We delete the new file 1 hour after you pressed the button.** A check runs every minute and removes what is older than that.
+
+[KEEP ONLY IF THE VIRUS SCANNER IS ON: Our server checks each upload for viruses before it opens the file.]
+
+If you press Cancel, or close the tab while the tool is still working, your browser asks our server to delete the files at once. If that message gets lost, such as on a bad connection, the 1 hour limit still applies.
+
+After a tool has finished, there is no button to delete the new file sooner. It goes after the hour.
+
+<When is={checksForBots}>
+
+Before an upload, Cloudflare Turnstile checks that it comes from a person and not a program. You don’t have to do anything. Cloudflare doesn’t get your file or its name. It does see your IP address, because your browser loads the check from Cloudflare.
+
+</When>
+
+## What we don’t do
+
+- Programs open your file to do the work you asked for. We don’t look through it, sell it, or use it to train AI.
+- We don’t keep a history of your files. After they’re deleted, we can’t get them back, for you or anyone else.
+- We set no cookies, and we don’t show ads.
+
+<When is={countsUse}>
+
+We do count how often each tool is used, without knowing who used it. The [privacy policy](/privacy) lists everything in those counts.
+
+</When>
+
+## Check it yourself
+
+On a computer, open the page of a tool that works in your browser. Then open the browser’s developer tools, choose “Network”, and use the tool. You’ll see parts of our site being loaded, but your file isn’t sent.
+
+## Which tool to choose for a private file
+
+If a file must not leave your device, use only the tools in the first list. For work files, check your employer’s rules first. Some offices don’t allow any website for this.
+
+Questions? Write to [CONTACT EMAIL].

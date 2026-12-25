@@ -4,7 +4,7 @@
 
 A privacy-first website of PDF and image tools, built for India first. Most tools run in the user's browser, so files never leave the device. The Go API is only for work a browser can't do well. "Papertuck" is a working name.
 
-**Status:** shared layout, reusable components, the `ToolPage` template and the home page are built. Live tools: Merge PDF and Compress PDF (in the browser), and Word, Excel and PowerPoint to PDF, PDF to Word and OCR PDF (on the server, through the job API). Each live tool has a Hindi page at `/hi/<slug>`, and `/blog` has guides.
+**Status:** shared layout, reusable components, the `ToolPage` template and the home page are built. Live tools: Merge PDF and Compress PDF (in the browser), and Word, Excel and PowerPoint to PDF, PDF to Word and OCR PDF (on the server, through the job API). Each live tool has a Hindi page at `/hi/<slug>`, and `/blog` has guides. `/about`, `/privacy` and `/terms` are drafts until a lawyer has reviewed them.
 
 Read before building:
 
@@ -61,6 +61,7 @@ web/
   components/         Shared components made from the primitives
   components/layout/  Header, mega menu, phone menu, footer, and SiteDocument around every page
   content/blog/       Text of the guides, in MDX. mdx-components.tsx styles it
+  content/legal/      Text of the about, privacy and terms pages, in MDX
   components/home/    Home page sections
   components/tool-page/ ToolPage template, and ToolSeo for the how-to and FAQ
   e2e/                Browser tests of every live tool, and accessibility.spec.ts for all pages
@@ -73,6 +74,7 @@ web/
   lib/tool-schema.ts  Structured data for tool pages
   lib/seo.ts          Public address, canonical links, hreflang, link previews
   lib/blog.ts         List of the guides
+  lib/legal.ts        About, privacy and terms, and if they have been reviewed
   lib/i18n/           Languages, and hi.ts with the Hindi for shared text
   lib/tool-job.ts     Types for a tool's process function, and ToolError
   lib/analytics.ts    Anonymous counts of tool use. The only code that sends any
@@ -190,6 +192,12 @@ export function MergePdf() {
 - Link to a tool with `toolHref(tool, language)`.
 - To add a guide: write `content/blog/<slug>.mdx`, add it to `lib/blog.ts`, and run `npm run og-images`. Markdown tables don't work. Facts need a source, and rules of exams need the date they were checked.
 - Tests need the slugs, titles and pictures to match, so run `npm test`.
+
+### About, privacy and terms
+
+- They must be true of the code. When you change what is sent, kept, logged, counted or deleted, or add an outside service, change `content/legal/` and `docs/LEGAL_REVIEW.md` in the same branch.
+- Never fill in a [BRACKET] by guessing, and never set `legalReviewed` in `lib/legal.ts` to true yourself. The owner decides that after the review.
+- Lists of tools and limits come from the code. Wrap a part that depends on a setting in `<When is={...}>`.
 
 ### Analytics and cookies
 

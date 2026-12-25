@@ -365,6 +365,14 @@ export const liveTools: readonly Tool[] = tools.filter((tool) => tool.status ===
 /** The live tools that upload files. */
 export const serverTools: readonly Tool[] = tools.filter((tool) => tool.onServer);
 
+/** The live tools that never upload a file. */
+export const browserTools: readonly Tool[] = liveTools.filter((tool) => !tool.onServer);
+
+/** Such as "Merge PDF and Compress PDF". */
+export function listNames(list: readonly Tool[]): string {
+  return new Intl.ListFormat('en-GB').format(list.map((tool) => tool.name));
+}
+
 export const popularTools: readonly Tool[] = popularSlugs.map(getTool);
 
 /** Tools that open this kind of file, popular ones first. */

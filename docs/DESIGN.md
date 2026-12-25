@@ -650,7 +650,7 @@ One `surface` card, 28px padding, `rounded-md`, that changes in place. Header: 5
 
 ### Footer
 
-`footer` background in both modes, with a `footer-line` outline in dark mode. Logo and the line "Always know where your files go." on the left, with "your files go." on a `marker` highlight that does not break across lines. Then five link columns: the four categories and Papertuck (Privacy, Guides, Terms, Help, Contact). Links are `footer-muted`, at least 44px tall, and turn `on-footer` on hover. The bottom row has the copyright line and a language picker. It offers हिन्दी only on pages that have a Hindi version.
+`footer` background in both modes, with a `footer-line` outline in dark mode. Logo and the line "Always know where your files go." on the left, with "your files go." on a `marker` highlight that does not break across lines. Then five link columns: the four categories and Papertuck (About, Privacy, Terms, Guides, Help, Contact). Links are `footer-muted`, at least 44px tall, and turn `on-footer` on hover. The bottom row has the copyright line and a language picker. It offers हिन्दी only on pages that have a Hindi version.
 
 ### Language link
 
@@ -660,6 +660,10 @@ A live tool's page links to the same page in the other language: "हिन्�
 
 - **List:** a page title and one line, then cards in two columns from 768px up: title, description and date.
 - **Guide:** one column, up to 720px wide, at the left edge of the page. A breadcrumb with the date, the title, then the text in `text-body-lg`. Section titles are `text-h3` (`text-title` on phones) and smaller ones `text-h4`. Links are `primary`, 600 weight and underlined. It ends with links to the tools that help.
+
+### About, privacy and terms
+
+The column and text styles of a guide, without the breadcrumb and the tools at the end. While the text is a draft, a `warning-tint` box with a `warning` border above the title says so.
 
 ### Preview pictures
 

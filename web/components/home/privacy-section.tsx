@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { Fragment } from 'react';
 import { Section } from '@/components/home/section';
-import { serverTools, type Tool } from '@/lib/tools';
+import { listNames, serverTools } from '@/lib/tools';
 import { cn } from '@/lib/utils';
 
 const journey = [
@@ -82,10 +82,6 @@ export function PrivacySection() {
       </ul>
     </Section>
   );
-}
-
-function listNames(list: readonly Tool[]) {
-  return new Intl.ListFormat('en-GB').format(list.map((tool) => tool.name));
 }
 
 function Step({ label, icon: Icon, tile }: { label: string; icon: LucideIcon; tile: string }) {

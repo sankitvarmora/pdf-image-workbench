@@ -1,5 +1,6 @@
 import type { MetadataRoute } from 'next';
 import { postHref, posts } from '@/lib/blog';
+import { legalPages, legalReviewed } from '@/lib/legal';
 import { languages } from '@/lib/i18n/translate';
 import { absoluteUrl, languageUrls } from '@/lib/seo';
 import { liveTools, toolHref } from '@/lib/tools';
@@ -18,6 +19,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: absoluteUrl('/tools') },
     ...toolPages,
     { url: absoluteUrl('/blog') },
+    ...(legalReviewed ? legalPages.map(({ slug }) => ({ url: absoluteUrl(`/${slug}`) })) : []),
     ...posts.map((post) => ({
       url: absoluteUrl(postHref(post)),
       lastModified: post.updated ?? post.date,

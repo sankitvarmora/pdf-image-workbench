@@ -55,6 +55,7 @@ export const hindi: Dictionary = {
   'Image tools': 'फ़ोटो टूल',
   'Convert files': 'फ़ाइल कन्वर्ट करें',
   'AI tools': 'AI टूल',
+  About: 'हमारे बारे में',
   Privacy: 'प्राइवेसी',
   Guides: 'गाइड',
   Terms: 'नियम',
