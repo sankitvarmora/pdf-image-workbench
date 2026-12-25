@@ -1,7 +1,16 @@
 'use client';
 
 import { Check, File as FileIcon, FileDown, FileUp, FileX, Lock, X } from 'lucide-react';
-import { useId, useRef, useState, type DragEvent, type MouseEvent, type ReactNode } from 'react';
+import {
+  useEffect,
+  useEffectEvent,
+  useId,
+  useRef,
+  useState,
+  type DragEvent,
+  type MouseEvent,
+  type ReactNode,
+} from 'react';
 import { Button } from '@/components/ui/button';
 import { ProgressBar } from '@/components/ui/progress-bar';
 import { describeRejected, splitFiles, type FileProblem } from '@/lib/accept-files';
@@ -95,6 +104,18 @@ export function FileDropzone({
     if (error) onDismissError?.();
     if (check.accepted.length > 0) onFiles(check.accepted, problem);
   }
+
+  function takeChosen(input: HTMLInputElement) {
+    addFiles(Array.from(input.files ?? []));
+    // Lets the same file be chosen again.
+    input.value = '';
+  }
+
+  // React doesn't report a file that was put in the input before this script ran.
+  const takeEarlyFiles = useEffectEvent(() => {
+    if (inputRef.current?.files?.length) takeChosen(inputRef.current);
+  });
+  useEffect(() => takeEarlyFiles(), []);
 
   function endDrag() {
     dragDepth.current = 0;
@@ -253,11 +274,7 @@ export function FileDropzone({
         tabIndex={-1}
         aria-hidden="true"
         className="hidden"
-        onChange={(event) => {
-          addFiles(Array.from(event.target.files ?? []));
-          // Lets the same file be chosen again.
-          event.target.value = '';
-        }}
+        onChange={(event) => takeChosen(event.target)}
       />
       <p role="status" className="sr-only">
         {busy && t(`Adding ${countFiles(adding.length)}`)}

@@ -78,3 +78,16 @@ test('goes on without a file that was refused', async ({ page }) => {
 
 testBadPdfs(slug, 'Merge 2 files', [normal]);
 testTooLarge(slug, 'pdf');
+
+test('takes a file that was added before the page’s script ran', async ({ page }) => {
+  let letScriptsRun = () => {};
+  const added = new Promise<void>((resolve) => (letScriptsRun = resolve));
+  await page.route(/\/_next\/.*\.js/, async (route) => {
+    await added;
+    await route.continue();
+  });
+  await page.goto(`/${slug}`, { waitUntil: 'commit' });
+  await page.getByRole('main').locator('input[type=file]').setInputFiles(sample('pdf/normal.pdf'));
+  letScriptsRun();
+  await expect(thumbnail(page, 'normal.pdf')).toBeVisible();
+});
