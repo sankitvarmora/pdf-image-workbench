@@ -33,11 +33,11 @@ test('the browser refuses to send a file to an address that is not ours', async 
   expect(sent).toBe(0);
 });
 
-test('other websites cannot show our pages in a frame', async ({ page }) => {
+test('other websites cannot show our pages in a frame', async ({ page, baseURL }) => {
   await page.route('https://elsewhere.example/**', (route) =>
     route.fulfill({
       contentType: 'text/html',
-      body: '<iframe src="http://localhost:3000/merge-pdf"></iframe>',
+      body: `<iframe src="${baseURL}/merge-pdf"></iframe>`,
     }),
   );
   await page.goto('https://elsewhere.example/');

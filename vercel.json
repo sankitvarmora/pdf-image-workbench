@@ -1,0 +1,21 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": ["bom1"],
+  "services": {
+    "site": {
+      "root": "web/",
+      "framework": "nextjs",
+      "installCommand": "npm ci",
+      "buildCommand": "NEXT_PUBLIC_CONVERTER_URL=/convert npm run build"
+    },
+    "convert": {
+      "root": "api/",
+      "runtime": "container",
+      "entrypoint": "Dockerfile"
+    }
+  },
+  "rewrites": [
+    { "source": "/convert/(.*)", "destination": { "service": "convert" } },
+    { "source": "/(.*)", "destination": { "service": "site" } }
+  ]
+}

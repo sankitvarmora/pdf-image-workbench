@@ -226,7 +226,7 @@ func (w *Worker) process(ctx context.Context, job jobs.Job, progress func(int)) 
 	defer os.RemoveAll(dir)
 
 	for i := range job.Files {
-		if err := w.fetch(ctx, job.InputKey(i), filepath.Join(dir, inputFile(i))); err != nil {
+		if err := w.fetch(ctx, job.InputKey(i), filepath.Join(dir, InputFile(i))); err != nil {
 			if errors.Is(err, scan.ErrInfected) {
 				return jobs.Failure{Code: jobs.CodeVirus, File: i + 1}
 			}
@@ -256,34 +256,44 @@ func (w *Worker) fetch(ctx context.Context, key, path string) error {
 	return w.Scanner.Scan(ctx, file)
 }
 
-// save uploads the result. A tool may have been taken over by a bad file, so the result
-// must be a plain file in the job's directory, not a link to one of ours.
+// save uploads the result.
 func (w *Worker) save(ctx context.Context, job jobs.Job, tool tools.Tool, dir string) error {
-	root, err := os.OpenRoot(w.WorkDir)
+	file, size, err := OpenResult(dir, job.Bytes)
 	if err != nil {
 		return err
-	}
-	defer root.Close()
-	path := filepath.Join(filepath.Base(dir), outputFile)
-	// Without O_NONBLOCK, opening a pipe would wait for ever.
-	file, err := root.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK, 0)
-	if err != nil {
-		// The tool said it was done, so another try won't help.
-		return fmt.Errorf("%w: open result: %w", jobs.Failure{Code: jobs.CodeInternal}, err)
 	}
 	defer file.Close()
-	info, err := file.Stat()
+	_, contentType := tool.Output(job.Options)
+	return w.Storage.Put(ctx, job.OutputKey(), file, size, contentType)
+}
+
+// OpenResult opens the result of a job whose files had this many bytes. A tool may have been taken
+// over by a bad file, so the result must be a plain file in dir, not a link to one of ours.
+func OpenResult(dir string, inputBytes int64) (file *os.File, size int64, err error) {
+	root, err := os.OpenRoot(filepath.Dir(dir))
 	if err != nil {
-		return err
+		return nil, 0, err
 	}
-	if !info.Mode().IsRegular() {
-		return jobs.Failure{Code: jobs.CodeInternal}
+	defer root.Close()
+	path := filepath.Join(filepath.Base(dir), OutputFile)
+	// Without O_NONBLOCK, opening a pipe would wait for ever.
+	file, err = root.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		// The tool said it was done, so another try won't help.
+		return nil, 0, fmt.Errorf("%w: open result: %w", jobs.Failure{Code: jobs.CodeInternal}, err)
 	}
+	info, err := file.Stat()
+	switch {
+	case err != nil:
+	case !info.Mode().IsRegular():
+		err = jobs.Failure{Code: jobs.CodeInternal}
 	// Results are about as large as their files. This stops a small bad file from filling the
 	// storage, and the visitor's phone.
-	if info.Size() > 2*job.Bytes+spareResult {
-		return jobs.Failure{Code: jobs.CodeUnpacked}
+	case info.Size() > 2*inputBytes+spareResult:
+		err = jobs.Failure{Code: jobs.CodeUnpacked}
+	default:
+		return file, info.Size(), nil
 	}
-	_, contentType := tool.Output(job.Options)
-	return w.Storage.Put(ctx, job.OutputKey(), file, info.Size(), contentType)
+	_ = file.Close()
+	return nil, 0, err
 }

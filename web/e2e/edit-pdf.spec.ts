@@ -111,10 +111,10 @@ test('moves, resizes, deletes and undoes', async ({ page }) => {
   await expect(item).toHaveCount(1);
 });
 
-test('works with a finger on a phone', async ({ browser }) => {
+test('works with a finger on a phone', async ({ browser, baseURL }) => {
   const context = await browser.newContext({
     ...{ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true },
-    baseURL: 'http://localhost:3000',
+    baseURL,
   });
   const page = await context.newPage();
   await openEditor(page, slug, sample('pdf/large.pdf'));

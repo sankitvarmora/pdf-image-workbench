@@ -67,7 +67,13 @@ func NewSet(tools ...Tool) Set {
 
 // All has every tool the service offers.
 func All() Set {
-	return NewSet(MergePDF, WordToPDF, ExcelToPDF, PowerPointToPDF, PDFToWord, OCRPDF)
+	return NewSet(MergePDF, WordToPDF, ExcelToPDF, PowerPointToPDF, PDFToWord,
+		HTMLToPDF, OCRPDF)
+}
+
+// Direct has the tools of cmd/direct. OCR isn't one: it runs in the visitor's browser.
+func Direct() Set {
+	return NewSet(WordToPDF, ExcelToPDF, PowerPointToPDF, PDFToWord, HTMLToPDF)
 }
 
 // noOptions is the check for a tool without settings.

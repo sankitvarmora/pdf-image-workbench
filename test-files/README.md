@@ -26,6 +26,8 @@ The folder `image` has pictures:
 | `transparent.png` | `corners` with nothing on its left half |
 | `corrupted.jpg` | the first 300 bytes of `normal.jpg` |
 
+The folder `html` has one web page of 2 pages, in English and Hindi, with a picture and a script that must not run: `normal.html`, and `normal.mhtml` as phones save it. `corrupted.html` isn't a web page. It is made from [page.html](page.html).
+
 "Large" means many pages, not many MB, because Git keeps every version of a file forever. The tests make the really big ones when they run: a file over the limit of 100 MB, and a merged PDF over 20 MB.
 
 To change a file, change [make_files.py](make_files.py) and run it. The tests look for words and page counts in these files.

@@ -8,6 +8,7 @@ Needs LibreOffice, and the packages in requirements.txt:
 The words in the files are checked by the tests in web/e2e/, so change both together.
 """
 
+import base64
 import io
 import subprocess
 import tempfile
@@ -167,6 +168,31 @@ def image():
     clear.save(folder / "transparent.png")
 
 
+def html():
+    """A saved web page, alone and as a browser saves it with its picture (MHTML)."""
+    folder = HERE / "html"
+    folder.mkdir(exist_ok=True)
+    corners = (HERE / "image" / "corners.png").read_bytes()
+    page = (HERE / "page.html").read_text()
+    data = base64.b64encode(corners).decode()
+    (folder / "normal.html").write_text(page.replace("PICTURE", f"data:image/png;base64,{data}"))
+    (folder / "corrupted.html").write_bytes(b"%PDF-1.7 this is not a web page")
+    address = "https://example.com/"
+    parts = [
+        ("text/html; charset=utf-8", address, page.replace("PICTURE", address + "corners.png").encode()),
+        ("image/png", address + "corners.png", corners),
+    ]
+    lines = ["From: <Saved by Blink>", f"Snapshot-Content-Location: {address}", "Subject: Sample page",
+             "MIME-Version: 1.0",
+             'Content-Type: multipart/related; type="text/html"; boundary="----Papertuck----"', ""]
+    for kind, location, content in parts:
+        lines += ["", "------Papertuck----", f"Content-Type: {kind}", "Content-Transfer-Encoding: base64",
+                  f"Content-Location: {location}", "", base64.encodebytes(content).decode().strip()]
+    lines += ["", "------Papertuck------", ""]
+    (folder / "normal.mhtml").write_bytes("\r\n".join("\n".join(lines).split("\n")).encode())
+
+
 office()
 pdf()
 image()
+html()

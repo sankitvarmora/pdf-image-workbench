@@ -26,7 +26,8 @@ import (
 // RunToolArg is the argument that makes a program run one tool and exit.
 const RunToolArg = "run-tool"
 
-const outputFile = "out"
+// OutputFile is the name of the result.
+const OutputFile = "out"
 
 type toolRequest struct {
 	Tool    string          `json:"tool"`
@@ -42,11 +43,23 @@ type toolMessage struct {
 	Done     bool          `json:"done,omitempty"`
 }
 
-func inputFile(index int) string { return "in-" + strconv.Itoa(index) }
+// InputFile is the name of a file to work on, counted from 0.
+func InputFile(index int) string { return "in-" + strconv.Itoa(index) }
+
+// RunAlone runs one tool on the files in dir, which InputFile and OutputFile name. Its process has
+// no network, and can't see the other processes. Linux does this for a user without rights, but
+// Docker forbids it with its usual settings.
+func RunAlone(ctx context.Context, dir, tool string, options json.RawMessage, files int, limits config.Limits, progress func(int)) error {
+	return runChild(ctx, dir, toolRequest{tool, options, files, limits}, progress, func(attributes *syscall.SysProcAttr) {
+		attributes.Cloneflags = syscall.CLONE_NEWUSER | syscall.CLONE_NEWNET | syscall.CLONE_NEWPID | syscall.CLONE_NEWIPC
+		attributes.UidMappings = []syscall.SysProcIDMap{{ContainerID: os.Getuid(), HostID: os.Getuid(), Size: 1}}
+		attributes.GidMappings = []syscall.SysProcIDMap{{ContainerID: os.Getgid(), HostID: os.Getgid(), Size: 1}}
+	})
+}
 
 // runChild starts the process and waits for it. The process ends when ctx does. It returns
 // a jobs.Failure when the tool fails, and another error when it couldn't start.
-func runChild(ctx context.Context, dir string, request toolRequest, progress func(int)) error {
+func runChild(ctx context.Context, dir string, request toolRequest, progress func(int), more ...func(*syscall.SysProcAttr)) error {
 	program, err := os.Executable()
 	if err != nil {
 		return err
@@ -63,6 +76,9 @@ func runChild(ctx context.Context, dir string, request toolRequest, progress fun
 	}
 	// A group of its own, so the programs that a tool starts stop with it.
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	for _, change := range more {
+		change(cmd.SysProcAttr)
+	}
 	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
 	cmd.WaitDelay = 5 * time.Second
 	cmd.Stdin = bytes.NewReader(input)
@@ -138,11 +154,11 @@ func runRequest(set tools.Set, messages *json.Encoder) error {
 	}
 	inputs := make([]string, request.Files)
 	for i := range inputs {
-		inputs[i] = filepath.Join(dir, inputFile(i))
+		inputs[i] = filepath.Join(dir, InputFile(i))
 	}
 	return tool.Run(context.Background(), tools.Task{
 		Inputs:   inputs,
-		Output:   filepath.Join(dir, outputFile),
+		Output:   filepath.Join(dir, OutputFile),
 		Options:  request.Options,
 		Limits:   request.Limits,
 		Progress: func(percent int) { _ = messages.Encode(toolMessage{Progress: percent}) },

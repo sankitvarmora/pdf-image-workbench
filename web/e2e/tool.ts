@@ -32,11 +32,12 @@ export const test = base.extend<Fixtures>({
 
 /** Fails unless the page only loads its own files, so nobody's document can leave the device. */
 export function watchForUploads(page: Page) {
+  const site = new URL(test.info().project.use.baseURL ?? '').origin;
   const others: string[] = [];
   page.on('request', (request) => {
     const { protocol, origin } = new URL(request.url());
     const isLocal = protocol === 'blob:' || protocol === 'data:';
-    if (!isLocal && (request.method() !== 'GET' || origin !== 'http://localhost:3000')) {
+    if (!isLocal && (request.method() !== 'GET' || origin !== site)) {
       others.push(`${request.method()} ${request.url()}`);
     }
   });

@@ -70,7 +70,7 @@ jobs:
           source: .
           workdir: api
           files: docker-compose.yml
-          targets: api,office-sandbox,ocr-sandbox
+          targets: api,office-sandbox,ocr-sandbox,direct
           load: true
           set: |
             api.cache-from=type=gha,scope=api
@@ -93,11 +93,20 @@ jobs:
         run: |
           go test ./internal/storage
           CGO_ENABLED=0 go test -c -o internal/tools/tools.test ./internal/tools
-          for run in "office LibreOffice" "ocr OCR"; do
+          for run in "office LibreOffice" "office Chromium" "ocr OCR"; do
             set -- $run
             docker run --rm --network none -v "$PWD/internal/tools:/t:ro" -w /t \
               --entrypoint ./tools.test "papertuck-$1" -test.v -test.run "$2"
           done
+
+      # The server of the live website, which has no queue and no storage.
+      - name: Every tool of the direct server
+        working-directory: api
+        env:
+          TEST_DIRECT_URL: http://localhost:8090/convert/run
+        run: |
+          docker compose --profile direct up --no-build --detach --wait direct
+          go test -v -run Live ./internal/direct
 
       - name: Build the website
         working-directory: web

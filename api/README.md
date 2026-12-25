@@ -63,18 +63,40 @@ curl -X DELETE -H "Authorization: Bearer $TOKEN" localhost:8080/jobs/$ID
 | `excel-to-pdf` | 1 XLSX or XLS | none |
 | `powerpoint-to-pdf` | 1 PPTX or PPT | none |
 | `pdf-to-word` | 1 PDF | none |
+| `html-to-pdf` | 1 HTML or MHTML file, never a web address | `paper`: `a4` (default) or `letter`. `landscape`: `false` (default) or `true` |
 | `ocr-pdf` | 1 PDF | `language`: `en`, `hi` or `en+hi` (default). `output`: `pdf` (default) or `text` |
+
+## Without a queue and storage
+
+`cmd/direct` is the server of the live website, on Vercel. It has the tools of `office` only, and does a job while the visitor waits, over one WebSocket at `/convert/run`:
+
+1. The browser sends `{"tool":"word-to-pdf","options":{},"files":[52100]}`, with the size of each file.
+2. The server answers `{"status":"ready"}`. The browser sends the files, in pieces of up to 1 MB.
+3. The server says `queued` while others are before you, then `running`.
+4. It sends `{"status":"done","bytes":86000}` and the result in pieces, or `{"status":"failed","detail":"…"}`.
+
+The files are on disk only during the job. Closing the connection stops it. A tool runs without a network, in a namespace of its own. There is no virus scan and no bot check. Limits per address are counted in memory, so each copy of the server has its own.
+
+```bash
+docker compose --profile direct up --build direct
+```
+
+```bash
+TEST_DIRECT_URL=http://localhost:8090/convert/run go test -v -run Live ./internal/direct
+```
+
+[vercel.json](../vercel.json) in the root of the repository starts it beside the website.
 
 ## Test the real engines
 
-`go test ./...` skips LibreOffice and Tesseract where they aren't installed. To run those tests in the images:
+`go test ./...` skips LibreOffice, Chromium and Tesseract where they aren't installed. To run those tests in the images:
 
 ```bash
 CGO_ENABLED=0 go test -c -o internal/tools/tools.test ./internal/tools
 ```
 
 ```bash
-docker run --rm --network none -v "$PWD/internal/tools:/t:ro" -w /t --entrypoint ./tools.test papertuck-office -test.v -test.run LibreOffice
+docker run --rm --network none -v "$PWD/internal/tools:/t:ro" -w /t --entrypoint ./tools.test papertuck-office -test.v -test.run 'LibreOffice|Chromium'
 ```
 
 ```bash

@@ -1,6 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 
 const isCI = Boolean(process.env.CI);
+/** Tests a site that is live already, such as after a new version went out. */
+const liveSite = process.env.SITE_TO_TEST;
 
 /** Runs every tool in a real browser, against the production build. See e2e/README.md. */
 export default defineConfig({
@@ -16,7 +18,7 @@ export default defineConfig({
   reporter: isCI ? [['github'], ['list'], ['html', { open: 'never' }]] : 'list',
   use: {
     ...devices['Desktop Chrome'],
-    baseURL: 'http://localhost:3000',
+    baseURL: liveSite ?? 'http://localhost:3000',
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
     launchOptions: { executablePath: process.env.CHROME_PATH },
@@ -51,9 +53,11 @@ export default defineConfig({
       timeout: 180_000,
     },
   ],
-  webServer: {
-    command: 'npm start',
-    url: 'http://localhost:3000',
-    reuseExistingServer: !isCI,
-  },
+  webServer: liveSite
+    ? undefined
+    : {
+        command: 'npm start',
+        url: 'http://localhost:3000',
+        reuseExistingServer: !isCI,
+      },
 });
