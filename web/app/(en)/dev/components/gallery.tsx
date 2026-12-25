@@ -10,6 +10,7 @@ import {
 } from '@/components/file-thumbnail';
 import { HomeDropzone } from '@/components/home/home-dropzone';
 import { ToolSearch } from '@/components/home/tool-search';
+import { LanguageLink } from '@/components/language-link';
 import { NextTools } from '@/components/next-tools';
 import { OptionsPanel } from '@/components/options-panel';
 import { ProgressState } from '@/components/progress-state';
@@ -178,6 +179,11 @@ export function Gallery() {
 
       <Group title="NextTools" columns="lg:grid-cols-2">
         <NextTools tools={[mergePdf, compressPdf, protectPdf]} noun="PDF" onPick={noop} />
+      </Group>
+
+      <Group title="LanguageLink" columns="lg:grid-cols-2">
+        <LanguageLink tool={mergePdf} language="en" className="text-primary" />
+        <LanguageLink tool={mergePdf} language="hi" className="text-primary" />
       </Group>
 
       <Group title="Fields" columns="md:grid-cols-2 lg:grid-cols-4">

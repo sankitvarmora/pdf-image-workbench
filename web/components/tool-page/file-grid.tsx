@@ -23,6 +23,7 @@ import { FileText, Image as ImageIcon } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { FileThumbnail, FileThumbnailSlot } from '@/components/file-thumbnail';
 import { countPages, formatBytes } from '@/lib/format';
+import { useLanguage } from '@/lib/i18n/use-language';
 
 export interface ToolFile {
   id: string;
@@ -80,6 +81,7 @@ function SortableGrid({
   children?: ReactNode;
 }) {
   const id = useId();
+  const { t } = useLanguage();
   const [activeId, setActiveId] = useState<UniqueIdentifier | null>(null);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
@@ -92,13 +94,13 @@ function SortableGrid({
   const placeOf = (key: UniqueIdentifier) =>
     `${files.findIndex((item) => item.id === key) + 1} of ${files.length}`;
   const announcements: Announcements = {
-    onDragStart: ({ active }) => `Picked up ${nameOf(active.id)}, place ${placeOf(active.id)}.`,
+    onDragStart: ({ active }) => t(`Picked up ${nameOf(active.id)}, place ${placeOf(active.id)}.`),
     onDragOver: ({ active, over }) =>
-      over ? `${nameOf(active.id)} moved to place ${placeOf(over.id)}.` : undefined,
+      over ? t(`${nameOf(active.id)} moved to place ${placeOf(over.id)}.`) : undefined,
     onDragEnd: ({ active, over }) =>
-      `${nameOf(active.id)} dropped at place ${placeOf((over ?? active).id)}.`,
+      t(`${nameOf(active.id)} dropped at place ${placeOf((over ?? active).id)}.`),
     onDragCancel: ({ active }) =>
-      `Move cancelled. ${nameOf(active.id)} is back at place ${placeOf(active.id)}.`,
+      t(`Move cancelled. ${nameOf(active.id)} is back at place ${placeOf(active.id)}.`),
   };
 
   return (
@@ -109,8 +111,9 @@ function SortableGrid({
       accessibility={{
         announcements,
         screenReaderInstructions: {
-          draggable:
+          draggable: t(
             'Press Space to pick up the file. Use the arrow keys to move it, Space to drop it, or Escape to cancel.',
+          ),
         },
       }}
       onDragStart={({ active }) => setActiveId(active.id)}
@@ -192,13 +195,14 @@ function Thumbnail({
   handleProps?: ComponentProps<'button'>;
 }) {
   const { file, status, pages } = item;
+  const { t } = useLanguage();
   const size = formatBytes(file.size);
   const isImage = file.type.startsWith('image/');
   const PlainIcon = isImage ? ImageIcon : FileText;
   return (
     <FileThumbnail
       name={file.name}
-      details={pages === undefined ? size : `${countPages(pages)}, ${size}`}
+      details={pages === undefined ? size : `${t(countPages(pages))}, ${size}`}
       state={dragging ? 'dragging' : status === 'ready' ? 'default' : status}
       errorLabel={item.error}
       kind={isImage ? 'image' : 'pdf'}

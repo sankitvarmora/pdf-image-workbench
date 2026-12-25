@@ -4,7 +4,7 @@
 
 A privacy-first website of PDF and image tools, built for India first. Most tools run in the user's browser, so files never leave the device. The Go API is only for work a browser can't do well. "Papertuck" is a working name.
 
-**Status:** shared layout, reusable components, the `ToolPage` template and the home page are built. Live tools: Merge PDF and Compress PDF (in the browser), and Word, Excel and PowerPoint to PDF, PDF to Word and OCR PDF (on the server, through the job API).
+**Status:** shared layout, reusable components, the `ToolPage` template and the home page are built. Live tools: Merge PDF and Compress PDF (in the browser), and Word, Excel and PowerPoint to PDF, PDF to Word and OCR PDF (on the server, through the job API). Each live tool has a Hindi page at `/hi/<slug>`, and `/blog` has guides.
 
 Read before building:
 
@@ -45,19 +45,28 @@ api/                  Go service
 docs/                 PRD, architecture, design system, design images
 web/
   app/                Routes, layouts and global CSS only
+  app/(en)/           English pages. The folder name isn't in the address
+  app/(hi)/hi/        Hindi pages, one for each live tool
+  app/sitemap.ts, app/robots.ts  For search engines
   components/ui/      shadcn/ui primitives, restyled with our tokens
-  app/[slug]/         "Not ready yet" page for planned tools and unbuilt site pages
-  app/dev/components/ Gallery of every component state (development only)
-  app/dev/tool-page/  Dummy tool that shows the ToolPage template (development only)
+  app/(en)/[slug]/    "Not ready yet" page for planned tools and unbuilt site pages
+  app/(en)/dev/components/ Gallery of every component state (development only)
+  app/(en)/dev/tool-page/  Dummy tool that shows the ToolPage template (development only)
   components/         Shared components made from the primitives
-  components/layout/  Header, mega menu, phone menu, footer
+  components/layout/  Header, mega menu, phone menu, footer, and SiteDocument around every page
+  content/blog/       Text of the guides, in MDX. mdx-components.tsx styles it
   components/home/    Home page sections
   components/tool-page/ ToolPage template, and ToolSeo for the how-to and FAQ
   features/<tool>/    One folder per tool. `merge-pdf` is the example to follow
   lib/                Helpers with no UI
   lib/tools.ts        The tools registry
   lib/home-content.ts Home page FAQ and quotes
-  lib/tool-content.ts How-to steps and FAQ for each tool, by slug
+  lib/tool-content.ts Search title, how-to steps and FAQ for each tool, by slug
+  lib/tool-content-hi.ts The same in Hindi
+  lib/tool-schema.ts  Structured data for tool pages
+  lib/seo.ts          Public address, canonical links, hreflang, link previews
+  lib/blog.ts         List of the guides
+  lib/i18n/           Languages, and hi.ts with the Hindi for shared text
   lib/tool-job.ts     Types for a tool's process function, and ToolError
   lib/bot-check.ts    Invisible Turnstile check, for uploads to our server only
   lib/server-job.ts   Runs a tool on our server: upload, polling, download, cancel
@@ -70,6 +79,7 @@ web/
   lib/pending-files.ts Hands a file to a tool, from the home page or another tool
   lib/disk-files.ts   Keeps large results in IndexedDB instead of memory
   lib/file-kind.ts    Tells if a file is a PDF, an image or HEIC
+  scripts/make-og-images.mjs Makes the link previews in public/og/
   scripts/copy-pdfjs.mjs Copies PDF.js files to public/pdfjs/ (not in Git)
   lib/site.ts         Site name and the non-tool pages the layout links to
   public/samples/     Our sample files for the home page drop zone
@@ -99,20 +109,20 @@ web/
 ### Tools and shared components
 
 - `lib/tools.ts` is the only list of tools. The navbar, phone menu, footer, home grid, all-tools page and `[slug]` route all read from it. Never list tools anywhere else.
-- To ship a tool: add `app/<slug>/page.tsx`, add its search title and description, how-to and FAQ to `lib/tool-content.ts` (the page exports `metadata = toolMetadata(slug)`), and change its `status` from `planned` to `live`. For a site page, add its route and take it out of `sitePages` in `lib/site.ts`.
+- To ship a tool: add `app/(en)/<slug>/page.tsx`, add its search title and description, how-to and FAQ to `lib/tool-content.ts` (the page exports `metadata = toolMetadata(slug)`), and change its `status` from `planned` to `live`. Then do its Hindi page (see "Search engines and languages") and run `npm run og-images`. For a site page, add its route and take it out of `sitePages` in `lib/site.ts`.
 - Each tool's `accepts` in `lib/tools.ts` decides which files the home page suggests it for. `popularSlugs` there sets the Popular tools row.
 - The home page has placeholders in [BRACKETS] in `lib/home-content.ts`. Replace them with real content before launch, never with made-up quotes or answers.
 - Next.js keeps pages you left in the document, hidden. When you search the document for an element, check `checkVisibility()`, and don't let `:has()` match a hidden page.
 - Category colors come from `lib/category-classes.ts`, because Tailwind can't find names built from pieces.
 - Build every tool page with `ToolPage` (below). Don't rebuild its states from `FileDropzone`, `ProgressState` and the rest.
-- When you add or change a component, show every state in `app/dev/components/gallery.tsx` and check light, dark and 320px wide.
+- When you add or change a component, show every state in `app/(en)/dev/components/gallery.tsx` and check light, dark and 320px wide.
 - Icons are functions, so a Server Component can't pass a `Tool` to a Client Component. Pass the slug, or import the registry in the client file.
 - Leave `partialPrefetching` off in `next.config.ts`. With it on, unknown addresses return 200 instead of 404.
 - Privacy lines on the home page and in the footer must be true for every live tool, and some use the server. See `DESIGN.md` section 12.
 
 ### ToolPage
 
-`ToolPage` runs a whole tool: empty, files added, processing (or an error), done. A tool supplies its options and its `process` function. `app/dev/tool-page/` is a working example, at `/dev/tool-page`.
+`ToolPage` runs a whole tool: empty, files added, processing (or an error), done. A tool supplies its options and its `process` function. `app/(en)/dev/tool-page/` is a working example, at `/dev/tool-page`.
 
 ```tsx
 // features/merge-pdf/merge-pdf.tsx
@@ -139,7 +149,7 @@ export function MergePdf() {
   );
 }
 
-// app/merge-pdf/page.tsx (Server Component)
+// app/(en)/merge-pdf/page.tsx (Server Component)
 <MergePdf />
 <ToolSeo tool={getTool('merge-pdf')} />
 ```
@@ -156,7 +166,19 @@ export function MergePdf() {
 - For a server tool: call `runServerJob` in `process`, and pass `serverNotice` and `serverSteps(...)` from `lib/server-job.ts`. Set `onServer: true` in `lib/tools.ts`, which adds it to the list on the home page. `features/office-to-pdf` is the example. Set `showsPercent` only if the Go tool reports real progress.
 - While a tool does something other than its verb, report `action` in `onProgress`, such as "Uploading". It becomes the title.
 - Import `lib/tool-content.ts` only from Server Components, so its text stays out of the browser's JavaScript. FAQ answers must be true of the built tool. A test fails if a live tool has no entry.
-- `ToolSeo` also writes the FAQ structured data.
+- `ToolSeo` also writes the structured data.
+
+### Search engines and languages
+
+- Every page that people should find sets its metadata with `pageMetadata` from `lib/seo.ts`, or `toolMetadata` for a tool. Never write `openGraph` or `alternates` by hand: Next.js replaces them whole. Pages that aren't ready stay `noindex` and out of the sitemap.
+- Tool titles end in ": free, no signup", up to 48 characters. Tests check this.
+- Hindi page of a tool: copy the English `page.tsx` to `app/(hi)/hi/<slug>/`, pass `'hi'` to `toolMetadata` and `language="hi"` to `ToolSeo`, add the text to `lib/tool-content-hi.ts`, and its other text to `lib/i18n/hi.ts`.
+- Text in shared components and tools is written in English, and passed through `t` where it's shown: `useLanguage()` in Client Components, `translatorFor(language)` in Server Components. The English text is the key in `hi.ts`. A new or changed text, also a message in the Go API, needs its Hindi there. Tests catch most that are missing, but not texts put together from pieces, so look at the Hindi page too.
+- Shared components such as `Select`, `Input`, `Toast` and `ProgressState` translate what they get. Pass them English.
+- Import `hindi-provider.tsx` only in the Hindi layout and `translator.ts` only in Server Components, so English pages don't load the Hindi.
+- Link to a tool with `toolHref(tool, language)`.
+- To add a guide: write `content/blog/<slug>.mdx`, add it to `lib/blog.ts`, and run `npm run og-images`. Markdown tables don't work. Facts need a source, and rules of exams need the date they were checked.
+- Tests need the slugs, titles and pictures to match, so run `npm test`.
 
 ### Tool engines
 
@@ -203,6 +225,7 @@ In `/web`:
 | `npm install` | Install dependencies |
 | `npm run dev` | Dev server on http://localhost:3000. Server tools also need the API, at `NEXT_PUBLIC_API_URL` (default http://localhost:8080). Component gallery at `/dev/components`, dummy tool at `/dev/tool-page` |
 | `npm run copy-pdfjs` | Copy PDF.js files to `public/pdfjs/`. `dev` and `build` run it for you |
+| `npm run og-images` | Make the link previews and the iPhone icon. Needs Chrome, or its path in `CHROME_PATH` |
 | `npm run export-limits` | Copy `src/config/limits.ts` to the API |
 | `npm run lint` | ESLint, warnings fail |
 | `npm run typecheck` | TypeScript only |

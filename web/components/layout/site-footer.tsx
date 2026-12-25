@@ -1,9 +1,11 @@
-import { ChevronDown, Globe } from 'lucide-react';
 import Link from 'next/link';
+import { Suspense } from 'react';
+import { LanguagePicker } from '@/components/layout/language-picker';
 import { Logo } from '@/components/logo';
+import type { Language } from '@/lib/i18n/translate';
+import { translatorFor } from '@/lib/i18n/translator';
 import { copyrightYear, footerPages, siteName } from '@/lib/site';
 import { categories, categoryHref, toolHref, tools, toolsInCategory } from '@/lib/tools';
-import { cn } from '@/lib/utils';
 
 interface FooterLink {
   label: string;
@@ -18,47 +20,59 @@ const phoneToolLinks: readonly FooterLink[] = [
   })),
 ];
 
-export function SiteFooter() {
+export function SiteFooter({ language }: { language: Language }) {
+  const t = translatorFor(language);
+  const translated = (links: readonly FooterLink[]) =>
+    links.map((link) => ({ ...link, label: t(link.label) }));
   return (
     <footer className="bg-footer text-on-footer dark:border-t dark:border-footer-line">
       <div className="mx-auto max-w-page px-5 pt-12 pb-8 md:px-8 lg:px-16 lg:pt-16">
         <nav
-          aria-label="Footer"
+          aria-label={t('Footer')}
           className="grid grid-cols-2 gap-x-5 gap-y-10 lg:grid-cols-[1.7fr_repeat(5,1fr)]"
         >
           <div className="max-lg:col-span-2">
             <Logo onFooter />
             {/* Must be true for every live tool. See DESIGN.md section 12. */}
             <p className="heading mt-6 text-title">
-              Always know where
+              {t('Always know where')}
               <br />
               <span className="bg-marker px-1.5 whitespace-nowrap text-on-marker">
-                your files go.
+                {t('your files go.')}
               </span>
             </p>
           </div>
-          <FooterColumn title="Tools" links={phoneToolLinks} className="lg:hidden" />
+          <FooterColumn
+            title={t('Tools')}
+            links={translated(phoneToolLinks)}
+            className="lg:hidden"
+          />
           {categories.map((category) => (
             <FooterColumn
               key={category.id}
-              title={category.name}
+              title={t(category.name)}
               links={toolsInCategory(category.id).map((tool) => ({
-                label: tool.name,
-                href: toolHref(tool),
+                label: t(tool.name),
+                href: toolHref(tool, language),
               }))}
               className="max-lg:hidden"
             />
           ))}
           <FooterColumn
             title={siteName}
-            links={footerPages.map((page) => ({ label: page.label, href: `/${page.slug}` }))}
+            links={translated(
+              footerPages.map((page) => ({ label: page.label, href: `/${page.slug}` })),
+            )}
           />
         </nav>
         <div className="mt-12 flex items-center justify-between gap-5 border-t border-footer-line pt-5">
           <p className="text-label text-footer-muted">
             © {copyrightYear} {siteName}
           </p>
-          <LanguagePicker />
+          {/* It reads the address, which isn't known for every page at build time. */}
+          <Suspense>
+            <LanguagePicker />
+          </Suspense>
         </div>
       </div>
     </footer>
@@ -89,23 +103,6 @@ function FooterColumn({
           </li>
         ))}
       </ul>
-    </div>
-  );
-}
-
-/** English only for now. Add Hindi here when its translations exist. */
-function LanguagePicker() {
-  const icon = 'pointer-events-none absolute top-1/2 size-5 -translate-y-1/2';
-  return (
-    <div className="relative">
-      <Globe aria-hidden="true" className={cn(icon, 'left-4')} />
-      <select
-        aria-label="Language"
-        className="h-11 cursor-pointer appearance-none rounded-sm border border-footer-muted bg-footer pr-11 pl-11 font-semibold outline-on-footer hover:border-on-footer"
-      >
-        <option>English</option>
-      </select>
-      <ChevronDown aria-hidden="true" className={cn(icon, 'right-4')} />
     </div>
   );
 }

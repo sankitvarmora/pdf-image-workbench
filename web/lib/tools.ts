@@ -27,6 +27,7 @@ import {
   WandSparkles,
   type LucideIcon,
 } from 'lucide-react';
+import type { Language } from './i18n/translate';
 
 // The one list of tools. The navbar, phone menu, footer, home grid, all-tools page
 // and tool routes all read from here. Page copy (how-to and FAQ) is in tool-content.ts.
@@ -359,6 +360,8 @@ export function getTool(slug: string): Tool {
   return tool;
 }
 
+export const liveTools: readonly Tool[] = tools.filter((tool) => tool.status === 'live');
+
 /** The live tools that upload files. */
 export const serverTools: readonly Tool[] = tools.filter((tool) => tool.onServer);
 
@@ -386,8 +389,9 @@ export function toolIntro(tool: Tool): string {
   return tool.intro ?? `${tool.description}.`;
 }
 
-export function toolHref(tool: Tool): `/${string}` {
-  return `/${tool.slug}`;
+/** Every live tool has a Hindi page. The others have one page, in English. */
+export function toolHref(tool: Tool, language: Language = 'en'): `/${string}` {
+  return language === 'hi' && tool.status === 'live' ? `/hi/${tool.slug}` : `/${tool.slug}`;
 }
 
 export function categoryHref(category: CategoryId): `/${string}` {

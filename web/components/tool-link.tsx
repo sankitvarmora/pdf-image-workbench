@@ -1,6 +1,9 @@
+'use client';
+
 import Link from 'next/link';
 import { CategoryTile } from '@/components/category-tile';
 import { categoryClasses } from '@/lib/category-classes';
+import { useLanguage } from '@/lib/i18n/use-language';
 import { toolHref, type Tool } from '@/lib/tools';
 import { cn } from '@/lib/utils';
 
@@ -19,6 +22,7 @@ export function ToolLink({
   /** For a tool that isn't ready. Shows "Not ready yet" in place of a link. */
   disabled?: boolean;
 }) {
+  const { language, t } = useLanguage();
   const tile = (
     <CategoryTile
       category={tool.category}
@@ -31,15 +35,15 @@ export function ToolLink({
       <div className={cn(rowClasses, 'bg-disabled text-disabled-ink')}>
         {tile}
         <span>
-          {tool.name}
-          <span className="block text-small font-normal">Not ready yet</span>
+          {t(tool.name)}
+          <span className="block text-small font-normal">{t('Not ready yet')}</span>
         </span>
       </div>
     );
   }
   return (
     <Link
-      href={toolHref(tool)}
+      href={toolHref(tool, language)}
       onNavigate={onNavigate}
       className={cn(
         rowClasses,
@@ -48,7 +52,7 @@ export function ToolLink({
       )}
     >
       {tile}
-      {tool.name}
+      {t(tool.name)}
     </Link>
   );
 }

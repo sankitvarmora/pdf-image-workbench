@@ -9,11 +9,13 @@ import { ThemeToggle } from '@/components/theme-toggle';
 import { Button } from '@/components/ui/button';
 import { buttonVariants } from '@/components/ui/button-variants';
 import { categoryClasses } from '@/lib/category-classes';
+import { useLanguage } from '@/lib/i18n/use-language';
 import { navPages } from '@/lib/site';
 import { categories, toolHref, tools, toolsInCategory, type CategoryId } from '@/lib/tools';
 import { cn } from '@/lib/utils';
 
 export function MobileMenu() {
+  const { language, t } = useLanguage();
   const id = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [openCategory, setOpenCategory] = useState<CategoryId | null>('pdf');
@@ -35,7 +37,7 @@ export function MobileMenu() {
       <Button
         variant="ghost"
         size="icon"
-        aria-label="Open menu"
+        aria-label={t('Open menu')}
         aria-haspopup="dialog"
         onClick={() => dialogRef.current?.showModal()}
         className="-mr-2.5 [&_svg]:size-6"
@@ -47,11 +49,11 @@ export function MobileMenu() {
           globals.css locks page scroll while it is open. */}
       <dialog
         ref={dialogRef}
-        aria-label="Menu"
+        aria-label={t('Menu')}
         className="m-0 h-dvh max-h-none w-full max-w-none flex-col bg-surface text-ink open:flex"
       >
         <div className="flex h-17 flex-none items-center justify-between border-b border-line px-5">
-          <Link href="/" onClick={close} aria-label="Papertuck home">
+          <Link href="/" onClick={close} aria-label={t('Papertuck home')}>
             <Logo />
           </Link>
           <div className="-mr-2.5 flex items-center gap-1">
@@ -59,7 +61,7 @@ export function MobileMenu() {
             <Button
               variant="ghost"
               size="icon"
-              aria-label="Close menu"
+              aria-label={t('Close menu')}
               onClick={close}
               className="size-12 [&_svg]:size-6"
             >
@@ -68,7 +70,7 @@ export function MobileMenu() {
           </div>
         </div>
 
-        <nav aria-label="Main" className="flex-1 overflow-y-auto">
+        <nav aria-label={t('Main')} className="flex-1 overflow-y-auto">
           {categories.map((category) => {
             const open = category.id === openCategory;
             const classes = categoryClasses[category.id];
@@ -89,7 +91,7 @@ export function MobileMenu() {
                       aria-hidden="true"
                       className={cn('size-6', !open && classes.text)}
                     />
-                    <span className="flex-1">{category.name}</span>
+                    <span className="flex-1">{t(category.name)}</span>
                     <ChevronDown
                       aria-hidden="true"
                       className={cn('size-6', open && 'rotate-180')}
@@ -100,7 +102,7 @@ export function MobileMenu() {
                   {toolsInCategory(category.id).map((tool) => (
                     <li key={tool.slug}>
                       <Link
-                        href={toolHref(tool)}
+                        href={toolHref(tool, language)}
                         onClick={close}
                         className={cn(
                           'flex min-h-12 items-center gap-3 px-5 -outline-offset-3',
@@ -108,7 +110,7 @@ export function MobileMenu() {
                         )}
                       >
                         <tool.icon aria-hidden="true" className={cn('size-5', classes.text)} />
-                        {tool.name}
+                        {t(tool.name)}
                       </Link>
                     </li>
                   ))}
@@ -119,13 +121,13 @@ export function MobileMenu() {
           <ul className="py-2">
             <li>
               <MenuLink href="/tools" onClick={close}>
-                All {tools.length} tools
+                {t(`All ${tools.length} tools`)}
               </MenuLink>
             </li>
             {navPages.map((page) => (
               <li key={page.slug}>
                 <MenuLink href={`/${page.slug}`} onClick={close}>
-                  {page.label}
+                  {t(page.label)}
                 </MenuLink>
               </li>
             ))}

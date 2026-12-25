@@ -355,6 +355,12 @@ Base styles:
 
 Use `.heading` for large text that is not a heading in the page outline, such as a price or "75% smaller".
 
+### Hindi
+
+Hindi pages keep the same fonts for Latin letters and digits. Devanagari letters use IBM Plex Sans Devanagari: 400 for text, 600 for labels and buttons, 700 for headings. Install `@fontsource/ibm-plex-sans-devanagari` and import it only in the Hindi layout, because it adds about 230 KB.
+
+Headings in Hindi have no negative letter spacing, because it pushes the joined letters into each other. The size scale is the same.
+
 ### Size scale
 
 | Class | Size / line height (px) | Use |
@@ -642,7 +648,20 @@ One `surface` card, 28px padding, `rounded-md`, that changes in place. Header: 5
 
 ### Footer
 
-`footer` background in both modes, with a `footer-line` outline in dark mode. Logo and the line "Always know where your files go." on the left, with "your files go." on a `marker` highlight that does not break across lines. Then five link columns: the four categories and Papertuck (Privacy, Terms, Help, Contact). Links are `footer-muted`, at least 44px tall, and turn `on-footer` on hover. The bottom row has the copyright line and a language picker.
+`footer` background in both modes, with a `footer-line` outline in dark mode. Logo and the line "Always know where your files go." on the left, with "your files go." on a `marker` highlight that does not break across lines. Then five link columns: the four categories and Papertuck (Privacy, Guides, Terms, Help, Contact). Links are `footer-muted`, at least 44px tall, and turn `on-footer` on hover. The bottom row has the copyright line and a language picker. It offers हिन्दी only on pages that have a Hindi version.
+
+### Language link
+
+A live tool's page links to the same page in the other language: "हिन्दी में देखें" or "View in English", in the language it leads to, with the `Languages` icon. From 768px up it sits at the right end of the breadcrumb row. On phones it is above the how-to steps, in `primary`.
+
+### Guides
+
+- **List:** a page title and one line, then cards in two columns from 768px up: title, description and date.
+- **Guide:** one column, up to 720px wide, at the left edge of the page. A breadcrumb with the date, the title, then the text in `text-body-lg`. Section titles are `text-h3` (`text-title` on phones) and smaller ones `text-h4`. Links are `primary`, 600 weight and underlined. It ends with links to the tools that help.
+
+### Preview pictures
+
+The picture that chats and social sites show beside a link is 1200 × 630px: logo, the tool's icon and name in large type, and "Free, no signup" on a `marker` highlight. The background is the tool's category color, or `primary` for other pages. Always in light mode colors.
 
 ### Toast
 

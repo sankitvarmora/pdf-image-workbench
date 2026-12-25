@@ -2,14 +2,16 @@
 
 import { Moon, Sun } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { useLanguage } from '@/lib/i18n/use-language';
 import { toggleTheme } from '@/lib/theme';
 
 export function ThemeToggle() {
+  const { t } = useLanguage();
   return (
     <Button
       variant="ghost"
       size="icon"
-      aria-label="Switch between light and dark theme"
+      aria-label={t('Switch between light and dark theme')}
       onClick={toggleTheme}
     >
       {/* CSS picks the icon, so the server and browser render the same markup. */}

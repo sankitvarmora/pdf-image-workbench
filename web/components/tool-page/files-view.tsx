@@ -6,6 +6,7 @@ import { FileGrid, type ToolFile } from '@/components/tool-page/file-grid';
 import { Button } from '@/components/ui/button';
 import type { FileProblem } from '@/lib/accept-files';
 import { countFiles, countPages } from '@/lib/format';
+import { useLanguage } from '@/lib/i18n/use-language';
 
 /** The "files added" state: thumbnails on the left, the options panel on the right. */
 export function FilesView({
@@ -34,6 +35,7 @@ export function FilesView({
   panel: ReactNode;
 }) {
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const { t } = useLanguage();
   const inputRef = useRef<HTMLInputElement>(null);
   const canAdd = files.length < maxFiles;
   const canSort = reorderable && files.length > 1;
@@ -72,23 +74,23 @@ export function FilesView({
         <div className="mb-5 flex items-center justify-between gap-2">
           <div className="min-w-0">
             <h2 ref={headingRef} tabIndex={-1} className="text-h4 outline-none sm:text-h3">
-              {countFiles(files.length)}
-              {allCounted && `, ${countPages(totalPages)}`}
+              {t(countFiles(files.length))}
+              {allCounted && `, ${t(countPages(totalPages))}`}
             </h2>
-            {canSort && <p className="text-ink-muted">Drag to change the order</p>}
+            {canSort && <p className="text-ink-muted">{t('Drag to change the order')}</p>}
           </div>
           <div className="flex flex-none gap-2">
             {canSort && (
               <Button variant="secondary" onClick={sortByName} className="max-md:px-3.5">
                 <ArrowDownAZ aria-hidden="true" />
-                <span className="max-md:sr-only">Sort A to Z</span>
+                <span className="max-md:sr-only">{t('Sort A to Z')}</span>
               </Button>
             )}
             {canAdd && (
               <Button variant="secondary" onClick={openPicker} className="md:hidden">
                 <Plus aria-hidden="true" />
-                Add
-                <span className="sr-only">more {fileNoun}</span>
+                <span aria-hidden="true">{t('Add')}</span>
+                <span className="sr-only">{t(`Add more ${fileNoun}`)}</span>
               </Button>
             )}
           </div>
@@ -101,10 +103,15 @@ export function FilesView({
           >
             <CircleX aria-hidden="true" className="mt-2.5 size-5 text-error" />
             <div className="min-w-0 flex-1 py-2 wrap-anywhere">
-              <p className="font-semibold">{problem.title}</p>
-              <p className="text-label">{problem.message}</p>
+              <p className="font-semibold">{t(problem.title)}</p>
+              <p className="text-label">{t(problem.message)}</p>
             </div>
-            <Button variant="ghost" size="icon" aria-label="Dismiss" onClick={onDismissProblem}>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={t('Dismiss')}
+              onClick={onDismissProblem}
+            >
               <X aria-hidden="true" />
             </Button>
           </div>
@@ -118,7 +125,7 @@ export function FilesView({
               className="flex h-full min-h-70 w-full cursor-pointer flex-col items-center justify-center gap-3 rounded-md border-2 border-dashed border-control font-semibold text-primary transition-colors duration-120 hover:border-primary hover:bg-primary-wash max-md:hidden"
             >
               <Plus aria-hidden="true" className="size-7" />
-              Add more {fileNoun}
+              {t(`Add more ${fileNoun}`)}
             </button>
           )}
         </FileGrid>

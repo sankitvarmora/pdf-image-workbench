@@ -1,18 +1,26 @@
-import type { Metadata } from 'next';
 import { Faq } from '@/components/faq';
 import { Hero } from '@/components/home/hero';
 import { HowItWorks } from '@/components/home/how-it-works';
 import { PopularTools } from '@/components/home/popular-tools';
 import { PrivacySection } from '@/components/home/privacy-section';
 import { Testimonials } from '@/components/home/testimonials';
+import { JsonLd } from '@/components/json-ld';
 import { ToolsBrowser } from '@/components/tools-browser';
 import { homeFaq } from '@/lib/home-content';
+import { pageMetadata, siteUrl } from '@/lib/seo';
 import { siteName } from '@/lib/site';
 
-export const metadata: Metadata = {
-  title: { absolute: `${siteName}: free PDF and image tools` },
-  description: 'Merge, compress, convert and edit PDFs and images. Free, with no signup.',
-};
+const title = `${siteName}: free PDF tools, no signup`;
+const description =
+  'Merge and compress PDFs, turn them into Word and back, and make scans searchable in Hindi and English. Free, with no signup.';
+
+export const metadata = pageMetadata({
+  title,
+  absoluteTitle: true,
+  description,
+  path: '/',
+  image: 'home',
+});
 
 export default function Home() {
   return (
@@ -31,6 +39,7 @@ export default function Home() {
       <HowItWorks />
       <Testimonials />
       <Faq title="Questions, answered" items={homeFaq} large />
+      <JsonLd data={{ '@type': 'WebSite', name: siteName, url: siteUrl, description }} />
     </>
   );
 }

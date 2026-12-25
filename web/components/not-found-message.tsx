@@ -1,10 +1,7 @@
-import type { Metadata } from 'next';
 import Link from 'next/link';
 import { buttonVariants } from '@/components/ui/button-variants';
 
-export const metadata: Metadata = { title: 'Page not found' };
-
-export default function NotFound() {
+export function NotFoundMessage() {
   return (
     <div className="mx-auto max-w-page px-5 py-16 md:px-8 lg:px-16 lg:py-24">
       <h1 className="text-h2 md:text-h1">Page not found</h1>

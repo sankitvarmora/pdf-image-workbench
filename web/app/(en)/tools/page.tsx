@@ -1,13 +1,17 @@
-import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { ToolsBrowser } from '@/components/tools-browser';
 import { ToolsFromUrl } from '@/components/tools-from-url';
+import { pageMetadata } from '@/lib/seo';
 import { tools } from '@/lib/tools';
 
-export const metadata: Metadata = {
-  title: 'All tools',
-  description: 'Every PDF and image tool on Papertuck.',
-};
+export const metadata = pageMetadata({
+  title: 'All PDF and image tools: free, no signup',
+  description:
+    'Find a tool to merge, compress, convert or read PDFs. All free, with no signup. More tools for PDFs and images are on the way.',
+  // Also for addresses with a search or a category, which show the same list.
+  path: '/tools',
+  image: 'tools',
+});
 
 export default function ToolsPage() {
   return (

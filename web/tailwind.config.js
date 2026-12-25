@@ -7,7 +7,7 @@ const category = (name) => ({
 
 /** @type {import("tailwindcss").Config} */
 const config = {
-  content: ['./{app,components,lib}/**/*.{ts,tsx,mdx}'],
+  content: ['./{app,components,lib}/**/*.{ts,tsx,mdx}', './mdx-components.tsx'],
   darkMode: ['selector', '[data-theme="dark"]'],
   theme: {
     colors: {

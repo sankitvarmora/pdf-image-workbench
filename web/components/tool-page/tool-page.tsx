@@ -23,6 +23,7 @@ import { deleteFromDisk, moveToDisk, openDisk } from '@/lib/disk-files';
 import { downloadFile } from '@/lib/download';
 import { fileKind } from '@/lib/file-kind';
 import { countFiles } from '@/lib/format';
+import { useLanguage } from '@/lib/i18n/use-language';
 import { passFiles, takeFiles } from '@/lib/pending-files';
 import { ToolError, type ProcessFiles, type ToolProgress } from '@/lib/tool-job';
 import { nextTools, type Tool } from '@/lib/tools';
@@ -123,6 +124,7 @@ export function ToolPage<Options>({
   serverNotice,
 }: ToolPageProps<Options>) {
   const maxFiles = Math.min(ownMaxFiles, limits.maxFiles);
+  const { t } = useLanguage();
   const [files, setFiles] = useState<readonly ToolFile[]>([]);
   const [options, setOptions] = useState(defaultOptions);
   const [job, setJob] = useState<Job>(idle);
@@ -294,7 +296,7 @@ export function ToolPage<Options>({
     }
   }
 
-  const inputName = files.length === 1 ? files[0].file.name : countFiles(files.length);
+  const inputName = files.length === 1 ? files[0].file.name : t(countFiles(files.length));
 
   function renderState() {
     if (job.status === 'done') {
@@ -392,7 +394,7 @@ export function ToolPage<Options>({
             action={
               <Button size="lg" className="w-full" disabled={blocker !== undefined} onClick={start}>
                 <tool.icon aria-hidden="true" />
-                {maxFiles > 1 ? `${verb.action} ${countFiles(files.length)}` : tool.name}
+                {t(maxFiles > 1 ? `${verb.action} ${countFiles(files.length)}` : tool.name)}
               </Button>
             }
           >

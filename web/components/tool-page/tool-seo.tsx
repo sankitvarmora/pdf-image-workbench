@@ -1,29 +1,25 @@
 import { Faq } from '@/components/faq';
+import { JsonLd } from '@/components/json-ld';
+import { LanguageLink } from '@/components/language-link';
 import { categoryClasses } from '@/lib/category-classes';
-import { toolContent } from '@/lib/tool-content';
+import type { Language } from '@/lib/i18n/translate';
+import { translatorFor } from '@/lib/i18n/translator';
+import { contentOf } from '@/lib/tool-content';
+import { toolSchema } from '@/lib/tool-schema';
 import type { Tool } from '@/lib/tools';
 import { cn } from '@/lib/utils';
 
 /** The how-to steps and FAQ below a tool, from lib/tool-content.ts. A Server Component. */
-export function ToolSeo({ tool }: { tool: Tool }) {
-  const content = toolContent[tool.slug];
-  if (!content) return null;
+export function ToolSeo({ tool, language = 'en' }: { tool: Tool; language?: Language }) {
+  const content = contentOf(tool.slug, language);
   const { howTo, faq } = content;
-
-  const faqSchema = {
-    '@context': 'https://schema.org',
-    '@type': 'FAQPage',
-    mainEntity: faq.items.map((item) => ({
-      '@type': 'Question',
-      name: item.question,
-      acceptedAnswer: { '@type': 'Answer', text: item.answer },
-    })),
-  };
 
   return (
     <>
       <section aria-labelledby="how-to" className="bg-sunken">
         <div className="mx-auto max-w-page px-5 py-16 md:px-8 lg:px-16 lg:py-24">
+          {/* From 768px up, this link is at the top of the page. */}
+          <LanguageLink tool={tool} language={language} className="mb-8 text-primary md:hidden" />
           <h2 id="how-to" className="text-h3 md:text-h2">
             {howTo.title}
           </h2>
@@ -46,13 +42,7 @@ export function ToolSeo({ tool }: { tool: Tool }) {
 
       <Faq title={faq.title} items={faq.items} />
 
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          // Escaped so the text can never close the script element.
-          __html: JSON.stringify(faqSchema).replace(/</g, '\\u003c'),
-        }}
-      />
+      <JsonLd data={toolSchema(tool, content, language, translatorFor(language))} />
     </>
   );
 }

@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useLanguage } from '@/lib/i18n/use-language';
 
 export const dropzoneId = 'add-file';
 
@@ -12,6 +13,7 @@ export function ChooseFileLink({
   className?: string;
   onClick?: () => void;
 }) {
+  const { t } = useLanguage();
   return (
     <Link
       href={`/#${dropzoneId}`}
@@ -27,7 +29,7 @@ export function ChooseFileLink({
         input.click();
       }}
     >
-      Choose a file
+      {t('Choose a file')}
     </Link>
   );
 }

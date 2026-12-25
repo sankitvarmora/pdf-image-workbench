@@ -5,11 +5,13 @@ import Form from 'next/form';
 import Link from 'next/link';
 import { useEffect, useId, useRef, useState } from 'react';
 import { categoryClasses } from '@/lib/category-classes';
+import { useLanguage } from '@/lib/i18n/use-language';
 import { categories, toolHref, tools, toolsInCategory } from '@/lib/tools';
 import { cn } from '@/lib/utils';
 
 /** The Tools button and its mega menu. The panel is placed against the site header. */
 export function ToolsMenu() {
+  const { language, t } = useLanguage();
   const id = useId();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -54,7 +56,7 @@ export function ToolsMenu() {
           open ? 'border-primary' : 'border-transparent',
         )}
       >
-        Tools
+        {t('Tools')}
         <ChevronDown aria-hidden="true" className={cn('size-5', open && 'rotate-180')} />
       </button>
 
@@ -73,13 +75,13 @@ export function ToolsMenu() {
                 )}
               >
                 <category.icon aria-hidden="true" className="size-6" />
-                {category.name}
+                {t(category.name)}
               </h2>
               <ul className="py-2">
                 {toolsInCategory(category.id).map((tool) => (
                   <li key={tool.slug}>
                     <Link
-                      href={toolHref(tool)}
+                      href={toolHref(tool, language)}
                       onClick={close}
                       className={cn(
                         'group flex min-h-12 items-center gap-3 px-5 -outline-offset-3',
@@ -90,7 +92,7 @@ export function ToolsMenu() {
                         aria-hidden="true"
                         className={cn('size-5', categoryClasses[category.id].text)}
                       />
-                      <span className="flex-1">{tool.name}</span>
+                      <span className="flex-1">{t(tool.name)}</span>
                       <ArrowRight
                         aria-hidden="true"
                         className={cn(
@@ -109,11 +111,11 @@ export function ToolsMenu() {
           <Form action="/tools" role="search" onSubmit={close} className="w-full max-w-md">
             <label className="flex h-12 items-center gap-3 rounded-sm border border-control bg-surface px-3.5 inset-ring inset-ring-transparent focus-within:border-primary focus-within:inset-ring-primary hover:border-ink">
               <Search aria-hidden="true" className="size-5 text-primary" />
-              <span className="sr-only">Find a tool</span>
+              <span className="sr-only">{t('Find a tool')}</span>
               <input
                 type="search"
                 name="q"
-                placeholder="Find a tool"
+                placeholder={t('Find a tool')}
                 className="h-full min-w-0 flex-1 bg-transparent outline-none placeholder:text-ink-muted"
               />
             </label>
@@ -123,7 +125,7 @@ export function ToolsMenu() {
             onClick={close}
             className="flex min-h-touch flex-none items-center gap-2 font-semibold text-primary hover:text-primary-hover"
           >
-            See all {tools.length} tools
+            {t(`See all ${tools.length} tools`)}
             <ArrowRight aria-hidden="true" className="size-5" />
           </Link>
         </div>

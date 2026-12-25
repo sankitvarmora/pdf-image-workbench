@@ -5,16 +5,19 @@ import { ToolsMenu } from '@/components/layout/tools-menu';
 import { Logo } from '@/components/logo';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { buttonVariants } from '@/components/ui/button-variants';
+import type { Language } from '@/lib/i18n/translate';
+import { translatorFor } from '@/lib/i18n/translator';
 import { navPages } from '@/lib/site';
 
-export function SiteHeader() {
+export function SiteHeader({ language }: { language: Language }) {
+  const t = translatorFor(language);
   return (
     <header className="relative z-30 border-b border-line bg-surface">
       <div className="mx-auto flex h-17 max-w-page items-center px-5 md:px-8 lg:h-19 lg:px-16">
-        <Link href="/" aria-label="Papertuck home">
+        <Link href="/" aria-label={t('Papertuck home')}>
           <Logo />
         </Link>
-        <nav aria-label="Main" className="ml-4 hidden items-center lg:flex">
+        <nav aria-label={t('Main')} className="ml-4 hidden items-center lg:flex">
           <ToolsMenu />
           {navPages.map((page) => (
             <Link
@@ -22,7 +25,7 @@ export function SiteHeader() {
               href={`/${page.slug}`}
               className="flex h-12 items-center px-5 font-semibold transition-colors duration-120 hover:bg-sunken"
             >
-              {page.label}
+              {t(page.label)}
             </Link>
           ))}
         </nav>

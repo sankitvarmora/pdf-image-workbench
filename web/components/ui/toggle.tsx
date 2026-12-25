@@ -4,6 +4,7 @@ import { Check } from 'lucide-react';
 import { useId } from 'react';
 import { FieldHelp } from '@/components/ui/field-help';
 import { Spinner } from '@/components/ui/spinner';
+import { useLanguage } from '@/lib/i18n/use-language';
 import { cn } from '@/lib/utils';
 
 export function Toggle({
@@ -25,6 +26,7 @@ export function Toggle({
   loading?: boolean;
 }) {
   const id = useId();
+  const { t } = useLanguage();
   const helpId = `${id}-help`;
   return (
     <div className="flex items-center justify-between gap-4">
@@ -33,7 +35,7 @@ export function Toggle({
           htmlFor={id}
           className={cn('block text-label font-semibold', disabled && 'text-disabled-ink')}
         >
-          {label}
+          {t(label)}
         </label>
         <FieldHelp id={helpId} help={help} error={error} />
       </div>

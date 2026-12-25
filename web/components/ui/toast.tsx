@@ -3,6 +3,7 @@
 import { Info, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { useLanguage } from '@/lib/i18n/use-language';
 import { cn } from '@/lib/utils';
 
 /**
@@ -23,6 +24,7 @@ export function Toast({
   className?: string;
 }) {
   const [paused, setPaused] = useState(false);
+  const { t } = useLanguage();
   const seconds = action ? 10 : 6;
 
   useEffect(() => {
@@ -45,8 +47,8 @@ export function Toast({
     >
       <Info aria-hidden="true" className="mt-2.5 size-5.5 text-primary" />
       <div className="min-w-0 flex-1 py-2.5">
-        <p className="font-semibold wrap-anywhere">{title}</p>
-        {message && <p className="text-label text-ink-muted">{message}</p>}
+        <p className="font-semibold wrap-anywhere">{t(title)}</p>
+        {message && <p className="text-label text-ink-muted">{t(message)}</p>}
       </div>
       {action && (
         <button
@@ -54,10 +56,10 @@ export function Toast({
           onClick={action.onClick}
           className="min-h-touch flex-none cursor-pointer px-2 font-semibold text-primary underline underline-offset-4 hover:text-primary-hover"
         >
-          {action.label}
+          {t(action.label)}
         </button>
       )}
-      <Button variant="ghost" size="icon" aria-label="Dismiss" onClick={onDismiss}>
+      <Button variant="ghost" size="icon" aria-label={t('Dismiss')} onClick={onDismiss}>
         <X aria-hidden="true" />
       </Button>
     </div>

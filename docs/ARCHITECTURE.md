@@ -204,7 +204,7 @@ All licences must be re-checked by the licence CI job (§3.3) whenever versions 
 | Concern | Choice | Licence |
 |---|---|---|
 | Framework / UI | Next.js, React, Tailwind CSS, shadcn/ui (Radix UI) | MIT |
-| i18n | next-intl (English + Hindi at MVP) | MIT |
+| i18n | Our own `lib/i18n` (English + Hindi). About 90 lines, so next-intl isn't needed yet | - |
 | PWA / offline | Serwist (service worker for Next.js) | MIT |
 | File input | react-dropzone | MIT |
 | Client state / data | Zustand, TanStack Query, Zod | MIT |
@@ -257,9 +257,17 @@ All licences must be re-checked by the licence CI job (§3.3) whenever versions 
 
 ### 4.1 Rendering
 
-- **Tool pages, hubs, exam preset pages, blog, legal:** statically generated (`generateStaticParams` from the tool registry × locales `en`, `hi`). Fast first paint, best SEO.
+- **Tool pages, hubs, exam preset pages, blog, legal:** statically generated for `en` and `hi`. Fast first paint, best SEO.
 - **Saved presets:** kept in the browser (`localStorage`), never sent to us.
 - **Engines:** never in the initial bundle. Each tool's client component `import()`s its worker on first interaction or idle; the worker fetches WASM/models from `assets.<domain>` (R2 + CDN) with `Cache-Control: public, max-age=31536000, immutable` and versioned paths.
+
+### 4.1.1 Search engines and languages
+
+- **Two root layouts:** `app/(en)` and `app/(hi)/hi`, so that `<html lang>` is right in the HTML itself. Only the Hindi one loads the translations and the Devanagari font.
+- **Hindi pages** exist for live tools only, at `/hi/<slug>`. Home, the tools list and the guides are in English so far. A test fails if a live tool has no Hindi page.
+- **Public address:** `NEXT_PUBLIC_SITE_URL`, set when the site is built. It goes into canonical links, `hreflang`, the sitemap and preview pictures. Without it, `robots.txt` keeps search engines out, so test copies never show up in search.
+- **Structured data on a tool page:** WebApplication, HowTo, FAQPage and BreadcrumbList. Google [stopped showing HowTo results](https://developers.google.com/search/blog/2023/08/howto-faq-changes) in 2023 and FAQ results in 2026, so don't expect them to change how a result looks there.
+- **Preview pictures** are made ahead with `npm run og-images`. The picture maker in Next.js can't join Hindi letters.
 
 ### 4.2 The tool contract
 

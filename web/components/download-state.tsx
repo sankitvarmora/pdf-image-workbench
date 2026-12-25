@@ -3,6 +3,7 @@
 import { Check, Download, FolderCheck } from 'lucide-react';
 import { StatusCard } from '@/components/status-card';
 import { Button } from '@/components/ui/button';
+import { useLanguage } from '@/lib/i18n/use-language';
 
 export interface DownloadResult {
   /** The main result, such as "75% smaller". */
@@ -42,19 +43,20 @@ export function DownloadState({
   onAnother,
   focusTitle = true,
 }: DownloadStateProps) {
+  const { t } = useLanguage();
   const view = {
     ready: {
-      title: `Your ${noun} is ready`,
+      title: t(`Your ${noun} is ready`),
       tile: <Check className="stroke-2" />,
       tileClassName: 'bg-success text-on-status',
     },
     saving: {
-      title: `Saving your ${noun}`,
+      title: t(`Saving your ${noun}`),
       tile: <Download />,
       tileClassName: 'bg-primary-tint-strong text-primary',
     },
     saved: {
-      title: 'Saved to your downloads',
+      title: t('Saved to your downloads'),
       tile: <FolderCheck />,
       tileClassName: 'bg-success text-on-status',
     },
@@ -70,28 +72,28 @@ export function DownloadState({
         <>
           <Button loading={status === 'saving'} onClick={onDownload}>
             {status !== 'saving' && <Download aria-hidden="true" />}
-            {status === 'ready' && `Download ${noun}`}
-            {status === 'saving' && 'Saving'}
-            {status === 'saved' && 'Download again'}
+            {status === 'ready' && t(`Download ${noun}`)}
+            {status === 'saving' && t('Saving')}
+            {status === 'saved' && t('Download again')}
           </Button>
           <Button variant="secondary" disabled={status === 'saving'} onClick={onAnother}>
-            {anotherLabel}
+            {t(anotherLabel)}
           </Button>
         </>
       }
     >
       {result && (
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 bg-marker p-5 text-on-marker">
-          <p className="heading text-h2">{result.headline}</p>
+          <p className="heading text-h2">{t(result.headline)}</p>
           <dl className="grid grid-cols-[auto_auto] gap-x-4 text-label">
-            <dt>Before</dt>
+            <dt>{t('Before')}</dt>
             <dd className="text-right font-semibold">{result.before}</dd>
-            <dt>After</dt>
+            <dt>{t('After')}</dt>
             <dd className="text-right font-semibold">{result.after}</dd>
           </dl>
         </div>
       )}
-      {result?.note && <p className="mt-4 text-body">{result.note}</p>}
+      {result?.note && <p className="mt-4 text-body">{t(result.note)}</p>}
     </StatusCard>
   );
 }

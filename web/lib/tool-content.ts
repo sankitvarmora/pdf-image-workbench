@@ -3,9 +3,16 @@
 // one only from Server Components, so the text never adds to the JavaScript.
 
 import type { Metadata } from 'next';
+import type { Language } from './i18n/translate';
+import { pageMetadata } from './seo';
+import { toolContentHi } from './tool-content-hi';
+import { getTool, toolHref } from './tools';
 
 export interface ToolContent {
-  /** For search results. The site's name is added after the title. */
+  /**
+   * For search results. Say "free, no signup" in the title. The site's name is added after it,
+   * so keep it under 48 characters.
+   */
   seo: { title: string; description: string };
   howTo: {
     title: string;
@@ -22,9 +29,9 @@ export interface ToolContent {
 export const toolContent: Readonly<Record<string, ToolContent | undefined>> = {
   'merge-pdf': {
     seo: {
-      title: 'Merge PDF files online, free and private',
+      title: 'Merge PDF files: free, no signup',
       description:
-        'Join PDFs into one file in the order you want. Free, with no sign-up. Your files are merged in your browser and never uploaded.',
+        'Join PDFs into one file in the order you want. Free, with no signup. Your files are merged in your browser and never uploaded.',
     },
     howTo: {
       title: 'How to merge PDF files',
@@ -74,9 +81,9 @@ export const toolContent: Readonly<Record<string, ToolContent | undefined>> = {
   },
   'compress-pdf': {
     seo: {
-      title: 'Compress PDF to 100 KB, 200 KB or any size, free',
+      title: 'Compress PDF to 100 KB: free, no signup',
       description:
-        'Make a PDF smaller, or fit it under the size limit of a form. Free, with no sign-up. Your file is compressed in your browser and never uploaded.',
+        'Make a PDF smaller, or fit it under the size limit of a form. Free, with no signup. Your file is compressed in your browser and never uploaded.',
     },
     howTo: {
       title: 'How to compress a PDF',
@@ -126,9 +133,9 @@ export const toolContent: Readonly<Record<string, ToolContent | undefined>> = {
   },
   'word-to-pdf': {
     seo: {
-      title: 'Word to PDF, free with no sign-up',
+      title: 'Word to PDF converter: free, no signup',
       description:
-        'Turn DOCX and DOC files into PDFs. Free, with no sign-up. Your file is converted on our server and deleted after 1 hour.',
+        'Turn DOCX and DOC files into PDFs. Free, with no signup. Your file is converted on our server and deleted after 1 hour.',
     },
     howTo: {
       title: 'How to turn a Word file into a PDF',
@@ -172,9 +179,9 @@ export const toolContent: Readonly<Record<string, ToolContent | undefined>> = {
   },
   'excel-to-pdf': {
     seo: {
-      title: 'Excel to PDF, free with no sign-up',
+      title: 'Excel to PDF converter: free, no signup',
       description:
-        'Turn XLSX and XLS files into PDFs. Free, with no sign-up. Your file is converted on our server and deleted after 1 hour.',
+        'Turn XLSX and XLS files into PDFs. Free, with no signup. Your file is converted on our server and deleted after 1 hour.',
     },
     howTo: {
       title: 'How to turn an Excel file into a PDF',
@@ -218,9 +225,9 @@ export const toolContent: Readonly<Record<string, ToolContent | undefined>> = {
   },
   'powerpoint-to-pdf': {
     seo: {
-      title: 'PowerPoint to PDF, free with no sign-up',
+      title: 'PowerPoint to PDF: free, no signup',
       description:
-        'Turn PPTX and PPT files into PDFs. Free, with no sign-up. Your file is converted on our server and deleted after 1 hour.',
+        'Turn PPTX and PPT files into PDFs. Free, with no signup. Your file is converted on our server and deleted after 1 hour.',
     },
     howTo: {
       title: 'How to turn a presentation into a PDF',
@@ -264,9 +271,9 @@ export const toolContent: Readonly<Record<string, ToolContent | undefined>> = {
   },
   'pdf-to-word': {
     seo: {
-      title: 'PDF to Word, free with no sign-up',
+      title: 'PDF to Word converter: free, no signup',
       description:
-        'Turn a PDF into a Word file you can edit. Free, with no sign-up. Your file is converted on our server and deleted after 1 hour.',
+        'Turn a PDF into a Word file you can edit. Free, with no signup. Your file is converted on our server and deleted after 1 hour.',
     },
     howTo: {
       title: 'How to turn a PDF into a Word file',
@@ -314,9 +321,9 @@ export const toolContent: Readonly<Record<string, ToolContent | undefined>> = {
   },
   'ocr-pdf': {
     seo: {
-      title: 'OCR PDF in Hindi and English, free',
+      title: 'OCR PDF in Hindi, English: free, no signup',
       description:
-        'Turn a scanned PDF into one you can search and copy from, in Hindi and English. Free, with no sign-up. Your file is read on our server and deleted after 1 hour.',
+        'Turn a scanned PDF into one you can search and copy from, in Hindi and English. Free, with no signup. Your file is read on our server and deleted after 1 hour.',
     },
     howTo: {
       title: 'How to make a scan searchable',
@@ -364,9 +371,20 @@ export const toolContent: Readonly<Record<string, ToolContent | undefined>> = {
   },
 };
 
-/** The page title and description of a live tool, for its `page.tsx`. */
-export function toolMetadata(slug: string): Metadata {
-  const content = toolContent[slug];
-  if (!content) throw new Error(`No content for "${slug}"`);
-  return content.seo;
+/** The page's title, description, address and preview picture, for the tool's `page.tsx`. */
+export function toolMetadata(slug: string, language: Language = 'en'): Metadata {
+  const tool = getTool(slug);
+  return pageMetadata({
+    ...contentOf(slug, language).seo,
+    path: toolHref(tool, language),
+    image: slug,
+    language,
+    translations: { en: toolHref(tool), hi: toolHref(tool, 'hi') },
+  });
+}
+
+export function contentOf(slug: string, language: Language = 'en'): ToolContent {
+  const content = (language === 'hi' ? toolContentHi : toolContent)[slug];
+  if (!content) throw new Error(`No content for "${slug}" in "${language}"`);
+  return content;
 }

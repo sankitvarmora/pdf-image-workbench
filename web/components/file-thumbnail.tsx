@@ -4,6 +4,7 @@ import { FileX, GripVertical, ImageOff, Lock, X } from 'lucide-react';
 import type { ComponentProps, ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
+import { useLanguage } from '@/lib/i18n/use-language';
 import { cn } from '@/lib/utils';
 
 export type FileThumbnailState = 'default' | 'dragging' | 'disabled' | 'loading' | 'error';
@@ -44,6 +45,7 @@ export function FileThumbnail({
   handleProps,
   onRemove,
 }: FileThumbnailProps) {
+  const { t } = useLanguage();
   const disabled = state === 'disabled';
   const dragging = state === 'dragging';
   const ErrorIcon = kind === 'pdf' ? FileX : ImageOff;
@@ -68,7 +70,7 @@ export function FileThumbnail({
         ) : handleProps ? (
           <button
             type="button"
-            aria-label={`Move ${name}`}
+            aria-label={t(`Move ${name}`)}
             {...handleProps}
             className={cn(
               'flex size-11 cursor-grab touch-none items-center justify-center rounded-sm hover:bg-sunken',
@@ -88,7 +90,7 @@ export function FileThumbnail({
           <Button
             variant="ghost"
             size="icon"
-            aria-label={`Remove ${name}`}
+            aria-label={t(`Remove ${name}`)}
             onClick={onRemove}
             className="text-current hover:text-error"
           >
@@ -125,7 +127,7 @@ export function FileThumbnail({
             state === 'error' && 'font-semibold text-error',
           )}
         >
-          {(state === 'error' && errorLabel) || (stateDetails[state] ?? details)}
+          {t((state === 'error' && errorLabel) || (stateDetails[state] ?? details))}
         </p>
       </div>
     </article>
@@ -134,9 +136,10 @@ export function FileThumbnail({
 
 /** Marks where a dragged thumbnail will land. */
 export function FileThumbnailSlot() {
+  const { t } = useLanguage();
   return (
     <div className="flex h-full min-h-70 items-center justify-center rounded-md border-2 border-dashed border-primary bg-primary-tint font-semibold text-primary">
-      Drop here
+      {t('Drop here')}
     </div>
   );
 }

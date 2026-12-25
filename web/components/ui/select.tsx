@@ -6,6 +6,7 @@ import { useId } from 'react';
 import { fieldClasses, fieldDisabledClasses, fieldErrorClasses } from '@/components/ui/field';
 import { FieldHelp } from '@/components/ui/field-help';
 import { Spinner } from '@/components/ui/spinner';
+import { useLanguage } from '@/lib/i18n/use-language';
 import { cn } from '@/lib/utils';
 
 export interface SelectOption {
@@ -36,11 +37,12 @@ export function Select({
   loadingLabel?: string;
 }) {
   const id = useId();
+  const { t } = useLanguage();
   const helpId = `${id}-help`;
   return (
     <div className="space-y-2">
       <label htmlFor={id} className="block text-label font-semibold">
-        {label}
+        {t(label)}
       </label>
       <SelectPrimitive.Root
         value={value}
@@ -61,7 +63,7 @@ export function Select({
           )}
         >
           <span className="truncate">
-            {loadingLabel ?? <SelectPrimitive.Value placeholder={placeholder} />}
+            {t(loadingLabel) ?? <SelectPrimitive.Value placeholder={t(placeholder)} />}
           </span>
           {loadingLabel === undefined ? (
             <ChevronDown aria-hidden="true" className="size-5 group-data-[state=open]:rotate-180" />
@@ -82,7 +84,7 @@ export function Select({
                   value={option.value}
                   className="flex min-h-touch cursor-pointer items-center justify-between gap-3 px-3.5 py-2 text-body outline-none data-highlighted:bg-sunken data-[state=checked]:bg-primary-tint data-[state=checked]:font-semibold"
                 >
-                  <SelectPrimitive.ItemText>{option.label}</SelectPrimitive.ItemText>
+                  <SelectPrimitive.ItemText>{t(option.label)}</SelectPrimitive.ItemText>
                   <SelectPrimitive.ItemIndicator>
                     <Check aria-hidden="true" className="size-5 stroke-2" />
                   </SelectPrimitive.ItemIndicator>

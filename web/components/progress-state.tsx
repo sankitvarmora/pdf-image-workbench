@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { ProgressBar } from '@/components/ui/progress-bar';
 import { Spinner } from '@/components/ui/spinner';
 import { categoryClasses } from '@/lib/category-classes';
+import { useLanguage } from '@/lib/i18n/use-language';
 import type { CategoryId } from '@/lib/tools';
 import { cn } from '@/lib/utils';
 
@@ -62,25 +63,26 @@ export type ProgressStateProps = Waiting | Processing | Failed;
 
 /** Before and during the work. When it finishes, show `DownloadState` in the same place. */
 export function ProgressState(props: ProgressStateProps) {
+  const { t } = useLanguage();
   if (props.status === 'waiting') {
     const Icon = props.icon;
     return (
       <StatusCard
         tile={<Icon />}
         tileClassName={cn('text-on-category', categoryClasses[props.category].fill)}
-        title={props.title}
+        title={t(props.title)}
         fileName={props.fileName}
         actions={
           <>
-            <Button onClick={props.onStart}>{props.actionLabel}</Button>
+            <Button onClick={props.onStart}>{t(props.actionLabel)}</Button>
             <Button variant="secondary" onClick={props.onChangeFile}>
-              Change file
+              {t('Change file')}
             </Button>
           </>
         }
       >
         <div className="space-y-3">
-          <ProgressBar value={0} label={props.title} />
+          <ProgressBar value={0} label={t(props.title)} />
           <p className="text-small text-ink-muted">{props.details}</p>
         </div>
       </StatusCard>
@@ -95,32 +97,33 @@ export function ProgressState(props: ProgressStateProps) {
         key="error"
         tile={<TriangleAlert />}
         tileClassName="bg-error text-on-status"
-        title={props.title}
+        title={t(props.title)}
         fileName={props.fileName}
         focusTitle={focusTitle}
         actions={
           <>
-            <Button onClick={props.onAction}>{props.actionLabel}</Button>
+            <Button onClick={props.onAction}>{t(props.actionLabel)}</Button>
             <Button variant="secondary" onClick={props.onChooseAnother}>
-              Choose another file
+              {t('Choose another file')}
             </Button>
           </>
         }
       >
         <div className="space-y-3">
           {props.percent !== undefined && (
-            <ProgressBar value={props.percent} label={props.title} tone="error" />
+            <ProgressBar value={props.percent} label={t(props.title)} tone="error" />
           )}
           <p role="alert">
-            {props.message}
-            {originalUnchanged && ' Your original file is unchanged.'}
+            {t(props.message)}
+            {originalUnchanged && ` ${t('Your original file is unchanged.')}`}
           </p>
         </div>
       </StatusCard>
     );
   }
 
-  const { title, percent, steps, currentStep } = props;
+  const { percent, steps, currentStep } = props;
+  const title = t(props.title);
   return (
     <StatusCard
       tile={<Spinner />}
@@ -129,10 +132,10 @@ export function ProgressState(props: ProgressStateProps) {
       fileName={props.fileName}
       focusTitle={props.focusTitle}
       // The step, not the percentage, so screen readers aren't interrupted all the time.
-      announcement={`${title}. ${steps[currentStep] ?? ''}`}
+      announcement={`${title}. ${t(steps[currentStep]) ?? ''}`}
       actions={
         <Button variant="secondary" onClick={props.onCancel}>
-          Cancel
+          {t('Cancel')}
         </Button>
       }
     >
@@ -155,8 +158,8 @@ export function ProgressState(props: ProgressStateProps) {
                 {done && <Check aria-hidden="true" className="size-5 stroke-2 text-success" />}
                 {current && <Spinner className="text-primary" />}
                 {!done && !current && <Minus aria-hidden="true" className="size-5" />}
-                {step}
-                {done && <span className="sr-only">(done)</span>}
+                {t(step)}
+                {done && <span className="sr-only">{t('(done)')}</span>}
               </li>
             );
           })}

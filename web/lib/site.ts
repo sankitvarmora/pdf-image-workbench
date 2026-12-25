@@ -19,4 +19,4 @@ export const footerPages: readonly SitePage[] = [privacy, guides, terms, help, c
  * Pages the layout links to that aren't built. `app/[slug]` shows "not ready yet" for each.
  * Remove a page from this list once it has its own route.
  */
-export const sitePages: readonly SitePage[] = footerPages;
+export const sitePages: readonly SitePage[] = footerPages.filter((page) => page !== guides);

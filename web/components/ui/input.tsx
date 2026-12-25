@@ -4,6 +4,7 @@ import { useId, type ComponentProps } from 'react';
 import { fieldClasses, fieldDisabledClasses, fieldErrorClasses } from '@/components/ui/field';
 import { FieldHelp } from '@/components/ui/field-help';
 import { Spinner } from '@/components/ui/spinner';
+import { useLanguage } from '@/lib/i18n/use-language';
 import { cn } from '@/lib/utils';
 
 type InputProps = Omit<ComponentProps<'input'>, 'id'> & {
@@ -27,11 +28,12 @@ export function Input({
   ...props
 }: InputProps) {
   const id = useId();
+  const { t } = useLanguage();
   const helpId = `${id}-help`;
   return (
     <div className={cn('space-y-2', className)}>
       <label htmlFor={id} className="block text-label font-semibold">
-        {label}
+        {t(label)}
       </label>
       <div
         className={cn(

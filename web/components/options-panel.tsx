@@ -2,6 +2,7 @@
 
 import { ChevronUp, SlidersHorizontal } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
+import { useLanguage } from '@/lib/i18n/use-language';
 import { cn } from '@/lib/utils';
 
 /**
@@ -27,6 +28,7 @@ export function OptionsPanel({
   children?: ReactNode;
 }) {
   const id = useId();
+  const { t } = useLanguage();
   const [open, setOpen] = useState(false);
   return (
     <section
@@ -36,7 +38,7 @@ export function OptionsPanel({
       {children ? (
         <>
           <h2 id={`${id}-title`} className="text-h3 max-lg:sr-only">
-            {title}
+            {t(title)}
           </h2>
           <button
             type="button"
@@ -47,8 +49,8 @@ export function OptionsPanel({
           >
             <SlidersHorizontal aria-hidden="true" className="size-6 text-primary" />
             <span className="min-w-0 flex-1">
-              <span className="block font-semibold">{title}</span>
-              <span className="block truncate text-small text-ink-muted">{summary}</span>
+              <span className="block font-semibold">{t(title)}</span>
+              <span className="block truncate text-small text-ink-muted">{t(summary)}</span>
             </span>
             <ChevronUp aria-hidden="true" className={cn('size-6', open && 'rotate-180')} />
           </button>
@@ -64,13 +66,13 @@ export function OptionsPanel({
         </>
       ) : (
         <h2 id={`${id}-title`} className="sr-only">
-          {title}
+          {t(title)}
         </h2>
       )}
       <div className={cn('max-lg:mt-2', children && 'lg:mt-6 lg:border-t lg:border-line lg:pt-6')}>
         {action}
         <p role="status" className="text-small text-ink-muted not-empty:mt-3">
-          {note}
+          {t(note)}
         </p>
       </div>
     </section>

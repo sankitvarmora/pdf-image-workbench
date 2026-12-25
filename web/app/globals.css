@@ -23,6 +23,20 @@
     text-wrap: balance;
   }
 
+  /* The Latin letters stay as they are. Devanagari has marks above and below its letters. */
+  :lang(hi) {
+    font-family:
+      'IBM Plex Sans Variable', 'IBM Plex Sans Devanagari', 'Noto Sans Devanagari', Arial,
+      sans-serif;
+  }
+
+  :lang(hi):is(h1, h2, h3, h4, .heading) {
+    font-family:
+      'Archivo Variable', 'IBM Plex Sans Devanagari', 'Noto Sans Devanagari', Arial, sans-serif;
+    letter-spacing: 0;
+    line-height: 1.35;
+  }
+
   :focus-visible {
     outline: 3px solid var(--pt-primary);
     outline-offset: 3px;

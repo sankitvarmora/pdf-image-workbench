@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { ProgressBar } from '@/components/ui/progress-bar';
 import { describeRejected, splitFiles, type FileProblem } from '@/lib/accept-files';
 import { countFiles } from '@/lib/format';
+import { useLanguage } from '@/lib/i18n/use-language';
 import { cn } from '@/lib/utils';
 
 export interface AddingFile {
@@ -65,6 +66,7 @@ export function FileDropzone({
   onDismissError,
   initialDragCount = 0,
 }: FileDropzoneProps) {
+  const { t } = useLanguage();
   const titleId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   // Counts enter and leave events, which also fire for child elements.
@@ -142,7 +144,7 @@ export function FileDropzone({
       <DropzoneMessage
         titleId={titleId}
         icon={<FileDown className="text-marker" />}
-        title={`Let go to add ${countFiles(dragCount)}`}
+        title={t(`Let go to add ${countFiles(dragCount)}`)}
       />
     );
   } else if (disabled) {
@@ -151,8 +153,8 @@ export function FileDropzone({
       <DropzoneMessage
         titleId={titleId}
         icon={<Lock />}
-        title="Finish this file first"
-        help={disabledReason}
+        title={t('Finish this file first')}
+        help={t(disabledReason)}
       />
     );
   } else if (busy) {
@@ -160,7 +162,7 @@ export function FileDropzone({
     view = (
       <>
         <h2 id={titleId} className="text-h3">
-          Adding {countFiles(adding.length)}
+          {t(`Adding ${countFiles(adding.length)}`)}
         </h2>
         <ul className="w-full space-y-4">
           {adding.map((file) => (
@@ -169,7 +171,7 @@ export function FileDropzone({
         </ul>
         {onCancelAll && (
           <Button variant="secondary" onClick={onCancelAll}>
-            Cancel all
+            {t('Cancel all')}
           </Button>
         )}
       </>
@@ -182,14 +184,14 @@ export function FileDropzone({
           <DropzoneMessage
             titleId={titleId}
             icon={<FileX className="text-error" />}
-            title={shownError.title}
-            help={shownError.message}
+            title={t(shownError.title)}
+            help={t(shownError.message)}
           />
         </div>
         <div className="flex flex-wrap gap-3">
-          <Button onClick={openPicker}>Choose another</Button>
+          <Button onClick={openPicker}>{t('Choose another')}</Button>
           <Button variant="secondary" onClick={dismissError}>
-            Dismiss
+            {t('Dismiss')}
           </Button>
         </div>
       </>
@@ -202,13 +204,13 @@ export function FileDropzone({
         <DropzoneMessage
           titleId={titleId}
           icon={<FileUp className="text-primary" />}
-          title={title}
-          help={help}
+          title={t(title)}
+          help={t(help)}
           large={large}
         />
         <Button size="lg" className="group-hover:bg-primary-hover">
           <FileUp aria-hidden="true" />
-          {buttonLabel}
+          {t(buttonLabel)}
         </Button>
         {/* Presses here must not open the file picker. */}
         {footer && (
@@ -257,7 +259,7 @@ export function FileDropzone({
         }}
       />
       <p role="status" className="sr-only">
-        {busy && `Adding ${countFiles(adding.length)}`}
+        {busy && t(`Adding ${countFiles(adding.length)}`)}
       </p>
     </div>
   );
@@ -297,6 +299,7 @@ function DropzoneMessage({
 }
 
 function AddingRow({ file, onCancel }: { file: AddingFile; onCancel?: (id: string) => void }) {
+  const { t } = useLanguage();
   const done = file.progress >= 100;
   return (
     <li className="flex items-center gap-3">
@@ -307,12 +310,12 @@ function AddingRow({ file, onCancel }: { file: AddingFile; onCancel?: (id: strin
             {file.name}
           </span>
           <span className={cn('flex-none', done && 'font-semibold text-success')}>
-            {done ? 'Added' : `${Math.round(file.progress)}%`}
+            {done ? t('Added') : `${Math.round(file.progress)}%`}
           </span>
         </div>
         <ProgressBar
           value={file.progress}
-          label={`Adding ${file.name}`}
+          label={t(`Adding ${file.name}`)}
           tone={done ? 'success' : 'primary'}
         />
       </div>
@@ -324,7 +327,7 @@ function AddingRow({ file, onCancel }: { file: AddingFile; onCancel?: (id: strin
             <Button
               variant="ghost"
               size="icon"
-              aria-label={`Cancel ${file.name}`}
+              aria-label={t(`Cancel ${file.name}`)}
               onClick={() => onCancel(file.id)}
             >
               <X aria-hidden="true" />
