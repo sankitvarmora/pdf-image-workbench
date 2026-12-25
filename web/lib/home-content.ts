@@ -1,4 +1,5 @@
 import type { FaqItem } from '@/components/faq';
+import { countsUse } from '@/lib/analytics';
 import { limits } from '@/src/config/limits';
 
 // Text in [BRACKETS] is a placeholder. Replace it with real content before launch, and
@@ -18,6 +19,15 @@ export const homeFaq: readonly FaqItem[] = [
   {
     question: 'Do I need an account?',
     answer: 'No. Open a tool and start. You don’t need an account or an email address.',
+  },
+  {
+    question: 'Do you use cookies or track me?',
+    answer:
+      'No. We set no cookies, and nothing on this site recognizes you.' +
+      // Must match lib/analytics.ts.
+      (countsUse
+        ? ' We only count how often each tool is used, whether it worked, about how long it took, the rough size of the files, and which tool is used next. File names, their contents and who you are never go into those counts.'
+        : ''),
   },
   {
     question: 'Which files can I use?',

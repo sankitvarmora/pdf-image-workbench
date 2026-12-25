@@ -42,6 +42,7 @@ api/                  Go service
   internal/scan/      Virus scan hook, and ClamAV
   internal/botcheck/  Bot check hook, and Cloudflare Turnstile
   docker-compose.yml  API, worker, Valkey, storage and ClamAV for local use
+analytics/            Umami, which counts how tools are used, for local use and hosting
 docs/                 PRD, architecture, design system, design images
 web/
   app/                Routes, layouts and global CSS only
@@ -68,6 +69,7 @@ web/
   lib/blog.ts         List of the guides
   lib/i18n/           Languages, and hi.ts with the Hindi for shared text
   lib/tool-job.ts     Types for a tool's process function, and ToolError
+  lib/analytics.ts    Anonymous counts of tool use. The only code that sends any
   lib/bot-check.ts    Invisible Turnstile check, for uploads to our server only
   lib/server-job.ts   Runs a tool on our server: upload, polling, download, cancel
   lib/worker-job.ts   Runs a tool's work in a Web Worker
@@ -180,6 +182,13 @@ export function MergePdf() {
 - To add a guide: write `content/blog/<slug>.mdx`, add it to `lib/blog.ts`, and run `npm run og-images`. Markdown tables don't work. Facts need a source, and rules of exams need the date they were checked.
 - Tests need the slugs, titles and pictures to match, so run `npm test`.
 
+### Analytics and cookies
+
+- `ToolPage` counts every tool by itself, through `lib/analytics.ts`. A new tool needs nothing.
+- Never send a file name, a message, an exact size or anything about the person. The functions there take a tool and numbers only. Keep it so, and list a new event in `analytics/README.md`.
+- Don't add Umami's own script: it sends far more than we want.
+- The site has no cookie banner. So set no cookies, and save nothing on the device to recognize someone. `lib/cookie-free.test.ts` checks the web and Go code. If it fails, ask before changing its lists.
+
 ### Tool engines
 
 - Run heavy work in a Web Worker: `runWorker` in the tool, `handleJob` in `features/<tool>/<name>.worker.ts`. Cancel stops the worker. A `ToolError` thrown in the worker reaches the page with its message.
@@ -235,6 +244,12 @@ In `/web`:
 | `npx shadcn@latest add <name>` | Add a shadcn/ui component, then restyle it |
 | `npm run format` | Prettier, writes changes |
 | `npm run format:check` | Prettier, check only |
+
+In `/analytics`:
+
+| Command | Does |
+|---|---|
+| `docker compose up` | Umami on http://localhost:3001. See its README for the setup |
 
 In `/api`:
 

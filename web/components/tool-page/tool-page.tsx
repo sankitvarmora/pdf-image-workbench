@@ -18,6 +18,7 @@ import { FilesView } from '@/components/tool-page/files-view';
 import { ToolHero } from '@/components/tool-page/tool-hero';
 import { Button } from '@/components/ui/button';
 import { Toast } from '@/components/ui/toast';
+import { countNextTool, countRun } from '@/lib/analytics';
 import { describeRejected, splitFiles, type FileProblem } from '@/lib/accept-files';
 import { deleteFromDisk, moveToDisk, openDisk } from '@/lib/disk-files';
 import { downloadFile } from '@/lib/download';
@@ -245,6 +246,7 @@ export function ToolPage<Options>({
 
   function passOutput(next: Tool) {
     if (!outputRef.current) return;
+    countNextTool(tool, next);
     outputRef.current.passedOn = true;
     passFiles(next.slug, [outputRef.current.file]);
   }
@@ -262,6 +264,7 @@ export function ToolPage<Options>({
     controllerRef.current = controller;
     const input = files.map((item) => item.file);
     let progress: ToolProgress = {};
+    const run = countRun(tool, input);
 
     setProblem(undefined);
     setRemoved(undefined);
@@ -275,16 +278,18 @@ export function ToolPage<Options>({
           setJob({ status: 'processing', progress });
         },
       });
-      if (signal.aborted) return;
+      if (signal.aborted) return run.canceled();
       setJob({
         status: 'done',
         output,
         result: describeResult?.(input, output, options),
         saved: false,
       });
+      run.finished();
       void keepOutput(output);
     } catch (error) {
-      if (signal.aborted) return;
+      if (signal.aborted) return run.canceled();
+      run.failed(error instanceof ToolError);
       setJob({
         status: 'error',
         progress,

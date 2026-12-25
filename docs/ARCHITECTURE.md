@@ -215,7 +215,7 @@ All licences must be re-checked by the licence CI job (§3.3) whenever versions 
 | Job queue, rate limits | go-redis, with Valkey as the server. Redis itself is no longer under a permissive licence. Tests use miniredis (MIT) | BSD-2 / BSD-3 |
 | Object storage client | minio-go (S3 API → DO Spaces). Only the client: MinIO's server is AGPL | Apache-2.0 |
 | Object storage on a developer's computer | SeaweedFS | Apache-2.0 |
-| Web analytics | **Umami**, self-hosted, cookieless (avoid Plausible CE: AGPL) | MIT |
+| Web analytics | **Umami**, self-hosted, no cookies or visitor ID, set up in `analytics/` (avoid Plausible CE: AGPL) | MIT |
 | Errors | Sentry SaaS (SDKs MIT) or GlitchTip self-hosted (MIT) | — |
 | Metrics / logs | Grafana Cloud free tier or DO Monitoring (avoid self-hosting AGPL Grafana) | — |
 
@@ -315,7 +315,7 @@ Cross-Origin-Embedder-Policy: credentialless   (or require-corp)
 
 - Strict CSP: `connect-src` limited to `self`, the API and the asset CDN.
 - A Playwright test suite runs every 🖥️ tool and **fails if any request other than static asset GETs happens during processing**.
-- No file names or content in analytics events (enforced by a typed event schema).
+- No file names, content or personal data in analytics events. `lib/analytics.ts` takes only a tool and numbers, and sends every event with the same made-up IP address and browser. `lib/cookie-free.test.ts` guards the promise of no cookie banner.
 
 ---
 
