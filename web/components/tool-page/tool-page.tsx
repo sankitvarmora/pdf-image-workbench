@@ -1,5 +1,6 @@
 'use client';
 
+import { Download } from 'lucide-react';
 import {
   useCallback,
   useEffect,
@@ -7,8 +8,10 @@ import {
   useRef,
   useState,
   type ComponentType,
+  type ReactNode,
 } from 'react';
 import { DownloadState, type DownloadResult } from '@/components/download-state';
+import { EditorBar } from '@/components/editor/editor-bar';
 import { FileDropzone } from '@/components/file-dropzone';
 import { NextTools } from '@/components/next-tools';
 import { OptionsPanel } from '@/components/options-panel';
@@ -28,6 +31,7 @@ import { useLanguage } from '@/lib/i18n/use-language';
 import { passFiles, takeFiles } from '@/lib/pending-files';
 import { ToolError, type ProcessFiles, type ToolProgress } from '@/lib/tool-job';
 import { nextTools, type Tool } from '@/lib/tools';
+import { useHistory } from '@/lib/use-history';
 import { limits, maxFileBytes } from '@/src/config/limits';
 
 export interface ToolOptionsProps<Options> {
@@ -36,6 +40,21 @@ export interface ToolOptionsProps<Options> {
   files: readonly File[];
   /** Pages in the first file, once they're counted. */
   pages?: number;
+}
+
+export interface EditorProps<Options> {
+  file: File;
+  /** Undefined for a file without pages. */
+  pages?: number;
+  value: Options;
+  /** Each call is a step that can be undone, so call it when a drag ends, not during it. */
+  onChange: (value: Options) => void;
+  /** Goes on with the last step, such as the next letter of a text. */
+  onAdjust: (value: Options) => void;
+  /** The main button, for `EditorFrame`. */
+  action: ReactNode;
+  /** Why the main button is off. */
+  note?: string;
 }
 
 export interface FileInfo {
@@ -67,6 +86,11 @@ export interface ToolPageProps<Options> {
 
   /** The fields in the options panel. Leave out for a tool with no settings. */
   Options?: ComponentType<ToolOptionsProps<Options>>;
+  /**
+   * Fills the page once a file is open, in place of `Options`, for a tool that needs to show the
+   * file itself. Build it with `EditorFrame`. For one file only, so set `maxFiles` to 1.
+   */
+  Editor?: ComponentType<EditorProps<Options>>;
   defaultOptions: Options;
   /** The settings in a few words, for the closed options bar on phones. */
   describeOptions?: (options: Options) => string;
@@ -116,6 +140,7 @@ export function ToolPage<Options>({
   reorderable = false,
   readFile,
   Options,
+  Editor,
   defaultOptions,
   describeOptions,
   checkOptions,
@@ -129,11 +154,13 @@ export function ToolPage<Options>({
   const maxFiles = Math.min(ownMaxFiles, limits.maxFiles);
   const { t } = useLanguage();
   const [files, setFiles] = useState<readonly ToolFile[]>([]);
-  const [options, setOptions] = useState(defaultOptions);
+  const history = useHistory(defaultOptions);
+  const options = history.value;
   const [job, setJob] = useState<Job>(idle);
   const [problem, setProblem] = useState<FileProblem>();
   const [removed, setRemoved] = useState<{ item: ToolFile; index: number }>();
   const rootRef = useRef<HTMLDivElement>(null);
+  const pickerRef = useRef<HTMLInputElement>(null);
   /** The finished file, and whether another tool uses it now. */
   const outputRef = useRef<{ file: File; passedOn: boolean }>(null);
   const controllerRef = useRef<AbortController>(null);
@@ -202,6 +229,7 @@ export function ToolPage<Options>({
     // Join files that are waiting, but replace those of a finished job or a full tool.
     const joins = job.status === 'idle' && files.length + pending.length <= maxFiles;
     clearJob();
+    if (Editor) history.reset(defaultOptions);
     addFiles(pending, undefined, joins ? files : []);
   });
   useEffect(() => queueMicrotask(addPendingFiles), []);
@@ -255,6 +283,7 @@ export function ToolPage<Options>({
 
   function startOver() {
     setFiles([]);
+    if (Editor) history.reset(defaultOptions);
     setProblem(undefined);
     clearJob();
     rootRef.current?.focus();
@@ -285,8 +314,10 @@ export function ToolPage<Options>({
         status: 'done',
         output,
         result: describeResult?.(input, output, options),
-        saved: false,
+        saved: Boolean(Editor),
       });
+      // The button of an editor says "Download", so it does.
+      if (Editor) downloadFile(output);
       run.finished();
       void keepOutput(output);
     } catch (error) {
@@ -323,8 +354,8 @@ export function ToolPage<Options>({
                 current.status === 'done' ? { ...current, saved: true } : current,
               );
             }}
-            anotherLabel={`${verb.action} another`}
-            onAnother={startOver}
+            anotherLabel={Editor ? 'Keep editing' : `${verb.action} another`}
+            onAnother={Editor ? clearJob : startOver}
           />
           {/* Every tool turns away a file over the limit, so don't suggest any. */}
           {kind && output.size <= maxFileBytes && (
@@ -347,7 +378,7 @@ export function ToolPage<Options>({
           actionLabel="Try again"
           onAction={start}
           // With several files, go back to them, so one bad file can be taken out.
-          onChooseAnother={files.length > 1 ? () => setJob(idle) : startOver}
+          onChooseAnother={files.length > 1 || Editor ? () => setJob(idle) : startOver}
         />
       );
     }
@@ -409,7 +440,7 @@ export function ToolPage<Options>({
             {Options && (
               <Options
                 value={options}
-                onChange={setOptions}
+                onChange={history.replace}
                 files={files.map((item) => item.file)}
                 pages={files[0].pages}
               />
@@ -421,6 +452,52 @@ export function ToolPage<Options>({
   }
 
   const showsFiles = job.status === 'idle' && files.length > 0;
+
+  if (Editor && showsFiles && files[0].status === 'ready') {
+    const [{ id, file, pages }] = files;
+    const blocker = checkOptions?.(options, files);
+    return (
+      <div data-tool-page="" ref={rootRef} tabIndex={-1} className="outline-none">
+        <EditorBar
+          tool={tool}
+          fileName={file.name}
+          onOpenAnother={() => pickerRef.current?.click()}
+          onUndo={history.canUndo ? history.undo : undefined}
+          onRedo={history.canRedo ? history.redo : undefined}
+        />
+        <Editor
+          key={id}
+          file={file}
+          pages={pages}
+          value={options}
+          onChange={history.add}
+          onAdjust={history.replace}
+          action={
+            <Button disabled={blocker !== undefined} onClick={start}>
+              <Download aria-hidden="true" />
+              {t(`Download ${resultNoun}`)}
+            </Button>
+          }
+          note={blocker}
+        />
+        <input
+          ref={pickerRef}
+          type="file"
+          accept={accept}
+          tabIndex={-1}
+          aria-hidden="true"
+          className="hidden"
+          onChange={(event) => {
+            const picked = Array.from(event.target.files ?? []);
+            event.target.value = '';
+            if (picked.length === 0) return;
+            history.reset(defaultOptions);
+            addFiles(picked, undefined, []);
+          }}
+        />
+      </div>
+    );
+  }
 
   return (
     // The header hides its own "Choose a file" button when it finds data-tool-page.

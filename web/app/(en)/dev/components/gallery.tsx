@@ -1,7 +1,9 @@
 'use client';
 
+import { Crop, Pencil, Trash2 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { DownloadState } from '@/components/download-state';
+import { EditorTool } from '@/components/editor/editor-frame';
 import { FileDropzone } from '@/components/file-dropzone';
 import {
   FileThumbnail,
@@ -17,8 +19,12 @@ import { ProgressState } from '@/components/progress-state';
 import { ToolCard, type ToolCardState } from '@/components/tool-card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Modal } from '@/components/ui/modal';
 import { Select } from '@/components/ui/select';
+import { Slider } from '@/components/ui/slider';
+import { Swatches } from '@/components/ui/swatches';
 import { Toggle } from '@/components/ui/toggle';
+import { inkColors } from '@/features/edit-pdf/items';
 import { serverSteps } from '@/lib/server-job';
 import { tools } from '@/lib/tools';
 
@@ -199,6 +205,10 @@ export function Gallery() {
         <Toggle label="Error" checked={false} error="Not saved. Try again." />
       </Group>
 
+      <Group title="Editor: tools, Slider, Swatches and Modal" columns="md:grid-cols-2">
+        <EditorParts />
+      </Group>
+
       <Group title="OptionsPanel" columns="lg:grid-cols-[1fr_21rem]">
         <div className="min-h-80 border border-line p-6 text-ink-muted">The files go here.</div>
         <SampleOptions />
@@ -221,6 +231,35 @@ function Group({
       <h2 className="mb-6 text-h3">{title}</h2>
       <div className={`grid grid-cols-1 items-start gap-5 ${columns}`}>{children}</div>
     </section>
+  );
+}
+
+function EditorParts() {
+  const [amount, setAmount] = useState(20);
+  const [color, setColor] = useState(inkColors[1].value);
+  const [isOpen, setOpen] = useState(false);
+  return (
+    <>
+      <div className="flex">
+        <EditorTool icon={Pencil} label="Draw" active onClick={noop} />
+        <EditorTool icon={Crop} label="Crop" active={false} onClick={noop} />
+        <EditorTool icon={Trash2} label="Delete" disabled onClick={noop} />
+      </div>
+      <Slider label="Brightness" min={-100} max={100} value={amount} onChange={setAmount} />
+      <Swatches label="Color" colors={inkColors} value={color} onPick={setColor} />
+      <Button variant="secondary" onClick={() => setOpen(true)}>
+        Open a modal
+      </Button>
+      {isOpen && (
+        <Modal
+          title="Remove all files?"
+          onClose={() => setOpen(false)}
+          footer={<Button onClick={() => setOpen(false)}>Keep files</Button>}
+        >
+          <p>You can add them again.</p>
+        </Modal>
+      )}
+    </>
   );
 }
 

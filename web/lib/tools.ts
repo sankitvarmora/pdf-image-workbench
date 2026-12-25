@@ -134,7 +134,8 @@ export const tools: readonly Tool[] = [
     category: 'pdf',
     accepts: ['pdf'],
     description: 'Add your signature to a page',
-    status: 'planned',
+    intro: 'Draw, type or upload your signature, and put it on the page.',
+    status: 'live',
   },
   {
     name: 'Protect PDF',
@@ -143,7 +144,8 @@ export const tools: readonly Tool[] = [
     category: 'pdf',
     accepts: ['pdf'],
     description: 'Lock a PDF with a password',
-    status: 'planned',
+    intro: 'Lock a PDF, so it only opens with your password.',
+    status: 'live',
   },
   {
     name: 'Edit PDF',
@@ -152,7 +154,8 @@ export const tools: readonly Tool[] = [
     category: 'pdf',
     accepts: ['pdf'],
     description: 'Add text, marks and pictures',
-    status: 'planned',
+    intro: 'Add text, highlights, drawings, shapes and pictures to a PDF.',
+    status: 'live',
   },
   {
     name: 'Organize PDF',
@@ -161,7 +164,8 @@ export const tools: readonly Tool[] = [
     category: 'pdf',
     accepts: ['pdf'],
     description: 'Reorder, rotate or delete pages',
-    status: 'planned',
+    intro: 'Move, turn, copy or delete the pages of a PDF.',
+    status: 'live',
   },
   {
     name: 'OCR PDF',
@@ -181,7 +185,8 @@ export const tools: readonly Tool[] = [
     category: 'image',
     accepts: ['image'],
     description: 'Trim the edges of a picture',
-    status: 'planned',
+    intro: 'Cut off the edges of a picture, freely or to a shape such as a square.',
+    status: 'live',
   },
   {
     name: 'Resize image',
@@ -230,7 +235,8 @@ export const tools: readonly Tool[] = [
     category: 'image',
     accepts: ['image'],
     description: 'Crop, filter and adjust a photo',
-    status: 'planned',
+    intro: 'Crop, turn and resize a photo, add a filter, or change its light and colors.',
+    status: 'live',
   },
   {
     name: 'PDF to Word',

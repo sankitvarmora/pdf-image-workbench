@@ -16,8 +16,9 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 
-# Copied from pdfjs-dist by web/scripts/copy-pdfjs.mjs
+# Copied from their packages by web/scripts/copy-engines.mjs
 /web/public/pdfjs/
+/web/public/qpdf/
 
 # Playwright
 /web/test-results/

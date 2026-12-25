@@ -4,7 +4,7 @@
 
 A privacy-first website of PDF and image tools, built for India first. Most tools run in the user's browser, so files never leave the device. The Go API is only for work a browser can't do well. "Papertuck" is a working name.
 
-**Status:** shared layout, reusable components, the `ToolPage` template and the home page are built. Live tools in the browser: Merge, Split and Compress PDF, PDF to JPG, JPG to PDF, and Rotate, Resize, Compress and Watermark image. On the server, through the job API: Word, Excel and PowerPoint to PDF, PDF to Word and OCR PDF. Each live tool has a Hindi page at `/hi/<slug>`, and `/blog` has guides. `/about`, `/privacy` and `/terms` are drafts until a lawyer has reviewed them.
+**Status:** shared layout, reusable components, the `ToolPage` template and the home page are built. Live tools in the browser: Merge, Split, Compress, Organize, Protect, Sign and Edit PDF, PDF to JPG, JPG to PDF, and Crop, Edit, Rotate, Resize, Compress and Watermark image. On the server, through the job API: Word, Excel and PowerPoint to PDF, PDF to Word and OCR PDF. Each live tool has a Hindi page at `/hi/<slug>`, and `/blog` has guides. `/about`, `/privacy` and `/terms` are drafts until a lawyer has reviewed them.
 
 Read before building:
 
@@ -63,6 +63,7 @@ web/
   content/blog/       Text of the guides, in MDX. mdx-components.tsx styles it
   content/legal/      Text of the about, privacy and terms pages, in MDX
   components/home/    Home page sections
+  components/editor/  The bar, frame and tool buttons of every editor
   components/tool-page/ ToolPage template, and ToolSeo for the how-to and FAQ
   e2e/                Browser tests of every live tool, and accessibility.spec.ts for all pages
   features/<tool>/    One folder per tool. `merge-pdf` is the example to follow
@@ -80,13 +81,15 @@ web/
   lib/analytics.ts    Anonymous counts of tool use. The only code that sends any
   lib/bot-check.ts    Invisible Turnstile check, for uploads to our server only
   lib/server-job.ts   Runs a tool on our server: upload, polling, download, cancel
+  lib/use-history.ts  Undo and redo, for the editors
   lib/worker-job.ts   Runs a tool's work in a Web Worker
   lib/pdf/            Opening, reading and writing PDFs, shared by the PDF tools
   lib/pdf/active-content.ts Takes scripts and programs out of the PDFs we make
   lib/security-headers.ts Content-Security-Policy and the other headers of every page
   lib/pdf/copy-pages.ts Makes a PDF from some pages of another, without a trace of the others
   lib/pdf/page-ranges.ts Reads pages that someone typed, such as 1-3, 5
-  lib/pdf/read-pdf.ts Page count and preview of a PDF, for `readFile`
+  lib/pdf/read-pdf.ts Page count and preview of a PDF, for `readFile`. `keepPdf` keeps one open
+  lib/pdf/use-page-images.ts Small pictures of the pages, drawn as they come into view
   lib/image/read-image.ts Small preview of a picture, for `readFile`
   lib/image/picture.ts Opens, draws and saves pictures in a worker. `editPictures` does several
   lib/image/formats.ts What image tools accept, and the type of a file by its first bytes
@@ -97,7 +100,7 @@ web/
   lib/disk-files.ts   Keeps large results in IndexedDB instead of memory
   lib/file-kind.ts    Tells if a file is a PDF, an image or HEIC
   scripts/make-og-images.mjs Makes the link previews in public/og/
-  scripts/copy-pdfjs.mjs Copies PDF.js files to public/pdfjs/ (not in Git)
+  scripts/copy-engines.mjs Copies PDF.js and qpdf to public/ (not in Git)
   lib/site.ts         Site name and the non-tool pages the layout links to
   public/samples/     Our sample files for the home page drop zone
   src/config/limits.ts Usage limits, the same for every visitor and tool
@@ -180,6 +183,7 @@ export function MergePdf() {
 - `checkOptions(options, files)` turns the button off and says why, such as an empty field. `describeResult` fills the band on the done screen, and its `note` says what the person should know about the result.
 - The done screen suggests next tools and passes them the finished file. `ToolPage` does this by itself. `nextSlugs` in `lib/tools.ts` sets which tools and their order. Live tools come first, and planned ones show "Not ready yet".
 - Results over 20 MB move to IndexedDB (`lib/disk-files.ts`) and are deleted when the tab closes. Don't store files anywhere else.
+- A tool where people work on the file by hand gives `Editor` in place of `Options`, with `maxFiles={1}`. It gets `EditorProps`, and builds its page with `EditorFrame` and `EditorTool`. Each `onChange` is one step to undo, so call it when a drag ends, not during it. The result downloads by itself. `features/organize-pdf` is the example, and `features/edit-pdf/page-editor.tsx` makes both Edit and Sign PDF. In browser tests use `openEditor`, `pressTool` and `saveFrom`.
 - A tool that sends files anywhere must set `serverNotice`: what is sent, where, and when it is deleted. Otherwise the page says "Your files stay on your device".
 - For a server tool: call `runServerJob` in `process`, and pass `serverNotice` and `serverSteps(...)` from `lib/server-job.ts`. Set `onServer: true` in `lib/tools.ts`, which adds it to the list on the home page. `features/office-to-pdf` is the example. Set `showsPercent` only if the Go tool reports real progress.
 - While a tool does something other than its verb, report `action` in `onProgress`, such as "Uploading". It becomes the title.
@@ -240,6 +244,8 @@ export function MergePdf() {
 - Don't use pdf-lib's `copyPages` or its error classes with `instanceof`. `copyPages` breaks links between pages, and `instanceof` never matches. `copyPages` in `lib/pdf/copy-pages.ts` does it properly, and `PageCopier` beside it if you need more.
 - Open PDFs in a worker with `readBytes` and `openPdf` from `lib/pdf/`. Make pictures with `OffscreenCanvas`, and pass the encoder in, so Vitest can test the rest without a browser. `features/compress-pdf/` is the example.
 - Test PDF tools on files from several programs in a real browser too. Programs wrap pictures and pages in filters that our own test files don't have.
+- `features/protect-pdf/` runs qpdf in a worker. `next.config.ts` gives it empty `fs`, `path` and `crypto`, because it asks for them in the browser too. Pass it settings in a file, so a password can't become an option.
+- Items on a page (`features/edit-pdf/items.ts`) are in points from the top left of the page as it's shown. `pageSpace` turns that into places in the file, also on turned and cropped pages.
 - In a merged file, attachments, accessibility tags and signatures' validity are lost.
 
 ### Go
@@ -272,7 +278,7 @@ In `/web`:
 |---|---|
 | `npm install` | Install dependencies |
 | `npm run dev` | Dev server on http://localhost:3000. Server tools also need the API, at `NEXT_PUBLIC_API_URL` (default http://localhost:8080). Component gallery at `/dev/components`, dummy tool at `/dev/tool-page` |
-| `npm run copy-pdfjs` | Copy PDF.js files to `public/pdfjs/`. `dev` and `build` run it for you |
+| `npm run copy-engines` | Copy PDF.js and qpdf to `public/`. `dev` and `build` run it for you |
 | `npm run og-images` | Make the link previews and the iPhone icon. Needs Chrome, or its path in `CHROME_PATH` |
 | `npm run export-limits` | Copy `src/config/limits.ts` to the API |
 | `npm run lint` | ESLint, warnings fail |

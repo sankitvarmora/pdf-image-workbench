@@ -82,7 +82,7 @@ All licences must be re-checked by the licence CI job (§3.3) whenever versions 
 |---|---|---|
 | **pdf-lib** | Create/modify PDFs: merge, split, reorder, rotate, draw text/images, forms, metadata | MIT |
 | **PDF.js** (`pdfjs-dist`) | Render pages (thumbnails, PDF → image), text extraction, open encrypted PDFs | Apache-2.0 |
-| **qpdf** compiled to WASM (our own Emscripten build) | AES-256 encrypt/decrypt, structural repair, object-stream compression, linearise | Apache-2.0 |
+| **qpdf** compiled to WASM (`@neslinesli93/qpdf-wasm`, ISC) | AES-256 encrypt/decrypt, structural repair, object-stream compression, linearise | Apache-2.0 |
 | **@pdf-lib/fontkit** | Embed fonts in pdf-lib | MIT |
 | **harfbuzzjs** | Shape Indic scripts (Devanagari etc.) before drawing text into PDFs. pdf-lib alone doesn't shape complex scripts | MIT ("Old MIT") |
 | **Noto Sans / Noto Sans Devanagari** and other Indic Noto fonts | Fonts embedded in generated PDFs | SIL OFL 1.1 |
@@ -126,18 +126,18 @@ All licences must be re-checked by the licence CI job (§3.3) whenever versions 
 | Split PDF | Built | 🖥️ | Every page, groups of pages, or ranges, in one PDF or several. Copies pages with the same copier as Merge, so links and forms survive. Fields, values and bookmarks of the pages left behind are dropped. Several files come in a ZIP that isn't packed further | pdf-lib, fflate (MIT) |
 | Compress PDF | Built | 🖥️ | Finds how large each picture is shown, scales it to 200, 150 or 100 dpi, and writes it as JPEG with the browser's own encoder. Then drops unused objects and packs the rest into object streams. Left alone: CMYK, 1-bit, JPEG 2000 and indexed pictures, and masks. MozJPEG or qpdf.wasm could save a little more, but add a download | pdf-lib (MIT) |
 | Compress PDF to target size | Built | 🖥️ | Binary search over 10 levels of dpi and quality, 4 passes at most. The lowest is 72 dpi, where a scan can still be read. If that is too large, the person gets the smallest result and a note. 1 KB counts as 1000 bytes, so the result passes on forms that count either way | pdf-lib (MIT) |
-| Organize pages | MVP | 🖥️ | Thumbnail grid (PDF.js) with drag-and-drop (dnd-kit, MIT) → pdf-lib rebuild | pdf-lib, PDF.js, dnd-kit (MIT) |
+| Organize pages | Built | 🖥️ | PDF.js draws small pictures of the pages in view, dnd-kit moves them, pdf-lib copies them into a new file. Also turns, copies and deletes pages, and adds blank ones | pdf-lib, PDF.js, dnd-kit (MIT) |
 | Rotate PDF | MVP | 🖥️ | `page.setRotation` | pdf-lib |
 | Remove / extract pages | MVP | 🖥️ | Copy selected pages | pdf-lib |
-| Protect PDF | MVP | 🖥️ | AES-256 encryption (pdf-lib has no encryption) | qpdf.wasm (Apache-2.0) |
+| Protect PDF | Built | 🖥️ | AES-256 in a worker, after scripts are taken out. pdf-lib has no encryption | `@neslinesli93/qpdf-wasm` (ISC) with qpdf (Apache-2.0) |
 | Unlock PDF | MVP | 🖥️ | Decrypt with the user's password | qpdf.wasm |
 | Add page numbers | V1 | 🖥️ | Draw text. Indic numerals/text shaped with harfbuzzjs | pdf-lib, fontkit, harfbuzzjs (MIT), Noto (OFL) |
 | Add watermark | V1 | 🖥️ | Text/image, opacity, rotation, tiling | pdf-lib, harfbuzzjs |
 | Crop PDF | V1 | 🖥️ | Set CropBox/MediaBox; visual crop UI | pdf-lib, PDF.js, Konva (MIT) |
-| Sign PDF (visual self-sign) | V1 | 🖥️ | Draw/type/upload → PNG → place. **Not** a cryptographic signature (label it clearly) | signature_pad (MIT), Konva, pdf-lib |
+| Sign PDF (visual self-sign) | Built | 🖥️ | Draw, type or upload a signature, and place it with initials, name, date and ticks. Drawings go in as lines, the others as PNG. **Not** a cryptographic signature, and the page says so. Signatures aren’t kept, because we save nothing on the device | pdf-lib, PDF.js, Caveat font (OFL-1.1) |
 | Fill PDF forms | V1 | 🖥️ | AcroForm fields (XFA is not supported: show a message) | pdf-lib |
 | Flatten PDF | V1 | 🖥️ | `form.flatten()`. Annotations: render the page to an image and replace it as a fallback | pdf-lib, PDF.js |
-| Annotate / basic edit | V1 | 🖥️ | Konva overlay on PDF.js render → write shapes/text/images with pdf-lib | Konva, PDF.js, pdf-lib |
+| Annotate / basic edit | Built | 🖥️ | HTML and SVG over a page drawn by PDF.js, written on top of the page with pdf-lib: text, highlights, drawings, shapes, pictures. Text goes in as Helvetica, and as a sharp picture if that font can’t write it, such as Hindi. Existing text can’t be changed | PDF.js, pdf-lib |
 | Redact PDF | V2 | 🖥️ | **Safe rasterising redaction**: render affected pages at 300 DPI, paint boxes, replace the page with the image, optionally OCR the rest back as an invisible text layer. Strip metadata, annotations, JS and attachments. (True object-level redaction needs a commercial SDK.) | PDF.js, pdf-lib, tesseract.js |
 | Compare PDFs | V2 | 🖥️ | Extract text per page → diff → highlight overlay | PDF.js, jsdiff (BSD-3) |
 | Repair PDF | V2 | 🖥️ → ☁️ fallback | qpdf.wasm reconstruct; if it fails, offer server qpdf / pdfcpu | qpdf (Apache-2.0), pdfcpu (Apache-2.0) |
@@ -152,12 +152,12 @@ All licences must be re-checked by the licence CI job (§3.3) whenever versions 
 | Compress image | Built | 🖥️ | Browser's own JPG and WebP encoder at three qualities. PNG gets 256 or 64 colors, and keeps its transparency. Gives back the original if it was smaller | Canvas, UPNG.js (MIT) |
 | Compress to target KB | Built | 🖥️ | Part of Compress image. Binary search on quality, then fewer pixels if needed. 1 KB counts as 1000 bytes. The lower limit of some exam forms isn't built yet | Canvas, UPNG.js (MIT) |
 | Resize image | Built | 🖥️ | px and %, one picture or 20. cm, mm, inch and DPI aren't built yet | Canvas |
-| Crop image | MVP | 🖥️ | Ratios and passport presets | react-easy-crop (MIT) |
+| Crop image | Built | 🖥️ | Free, or five fixed shapes. Passport presets aren’t built yet | OffscreenCanvas |
 | **Exam photo & signature maker** | MVP | 🖥️ | Presets (JSON, §7) → face-centred auto-crop → resize → name/date-on-photo (canvas text, which shapes Hindi natively) → photo+signature joiner → compress into the KB range. Signature mode: threshold/clean background | MediaPipe face detector (Apache-2.0), pica, jSquash, own code |
 | Rotate / flip | Built | 🖥️ | Quarter turns and mirror image. All image tools follow the camera's note about which way is up, and leave the camera data out | OffscreenCanvas |
 | Passport photo sheet | V1 | 🖥️ | Tile on A4/4×6 with cut marks → JPG or PDF | Canvas, pdf-lib |
 | Watermark image | Built | 🖥️ | Text in a corner, the middle or all over, in the device's font, which has Indian scripts. A logo isn't built yet | Canvas |
-| Basic photo editor | V1 | 🖥️ | Brightness, contrast, sharpen (convolution), filters, text | Konva, Canvas filters |
+| Basic photo editor | Built | 🖥️ | Crop, turn, resize, seven filters, and brightness, contrast, color and warmth, as one color matrix. Sharpening and text aren’t built yet | OffscreenCanvas |
 | Remove background | V1 | 🖥️ (WebGPU/WASM) → ☁️ fallback | Segmentation model in a worker. **Models: BiRefNet-lite (MIT) or U²-Net/u2netp (Apache-2.0), exported to ONNX and quantised.** Avoid `@imgly/background-removal` (AGPL) and BRIA RMBG models (non-commercial licence) | onnxruntime-web (MIT); server: onnxruntime_go (MIT) |
 | Blur faces / regions | V1 | 🖥️ | Detect faces → Gaussian/pixelate | MediaPipe (Apache-2.0) |
 | Upscale image | V2 | ☁️ | 2×/4× on a CPU worker (GPU later) | Real-ESRGAN ncnn (BSD-3 / MIT) |

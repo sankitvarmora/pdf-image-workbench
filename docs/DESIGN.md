@@ -561,6 +561,21 @@ Use `<button role="switch" aria-checked>`. The change applies at once. If saving
 
 Use `tablist`, `tab` and `tabpanel` roles with arrow key movement. On phones the row scrolls sideways inside its own box.
 
+### Editor
+
+For tools that work on one file by hand: Organize, Sign and Edit PDF, Crop and Edit image. Once a file is open it takes the place of the tool's title and files.
+
+- **Bar:** the category color, with the tool's icon and name, the file name, and buttons to open another file, undo and redo.
+- **Tools:** a row on `surface`, at the top while the page scrolls. Each is an icon over its name, at least 72 × 56px. The chosen one has a `primary` fill.
+- **From 1024px:** pages on the left (172px), the work on `sunken` in the middle, settings on the right (296px). Below that they stack, the row of tools scrolls sideways, and the pages list is left out.
+- **Main button:** "Download PDF" at the end of the row of tools. Below 1024px it sticks to the bottom. One press makes the file and saves it, and "Keep editing" goes back with everything as it was.
+- **Chosen item on a page:** a 2px `drag` frame, never under 48px, with four 12px corners that are 44px to press. Copy and Delete float beside it.
+- Everything can be done with keys: a tool chosen with a key puts its item in the middle of the page, the arrow keys move or resize it, and Delete removes it.
+
+### Swatches
+
+Colors of ink, 32px in a 44px target, each with its name for screen readers. The chosen one has a 3px `primary` frame. They are part of the file, so they stay the same in dark mode.
+
 ### Tool card
 
 The whole card is one link. 24px padding, `surface` fill, 1px `line` border, `rounded-md`. From top to bottom: a 52px category tile with a 26px `on-category` icon, a 20px gap, the name in `text-h4`, then a one-line description in `text-label` and `ink-muted`.
@@ -687,7 +702,7 @@ About 416px wide, `surface`, `rounded-md`, `shadow-overlay`. 22px icon, 600-weig
 
 ### Modal
 
-460px wide, 24px padding, `surface`, `rounded-lg`, `shadow-overlay`, over `scrim`. Title in `text-title` with a close button, short text, optional field, then buttons on the right with the main one last. On phones it fills the width minus 20px on each side.
+460px wide, or 620px when it holds a place to draw, 24px padding, `surface`, `rounded-lg`, `shadow-overlay`, over `scrim`. Title in `text-title` with a close button, short text, optional field, then buttons on the right with the main one last. On phones it fills the width minus 20px on each side.
 
 - **Confirm:** ask it as a question ("Remove all files?"), state the effect, and name both choices ("Keep files", "Remove 5 files"). Put focus on the safe choice.
 - **Loading:** main button shows its spinner, and the other controls are disabled.

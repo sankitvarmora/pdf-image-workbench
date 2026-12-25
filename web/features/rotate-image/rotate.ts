@@ -1,4 +1,4 @@
-import type { Context2D } from '@/lib/image/picture';
+type Context = OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D;
 
 export interface RotateSettings {
   /** Degrees to the right. */
@@ -12,7 +12,7 @@ export function rotatedSize({ width, height }: { width: number; height: number }
 
 /** Draws the picture turned, on a canvas of `rotatedSize`. The mirror image is made first. */
 export function paintRotated(
-  context: Context2D,
+  context: Context,
   picture: ImageBitmap,
   { turn, mirror }: RotateSettings,
 ) {

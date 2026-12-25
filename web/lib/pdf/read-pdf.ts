@@ -17,7 +17,7 @@ let queue: Promise<unknown> = Promise.resolve();
 
 function loadEngine() {
   engine ??= import('pdfjs-dist/legacy/build/pdf.mjs').then((pdfjs) => {
-    // Put there by scripts/copy-pdfjs.mjs.
+    // Put there by scripts/copy-engines.mjs.
     const assets = `${cdn}/pdfjs/${pdfjs.version}/`;
     pdfjs.GlobalWorkerOptions.workerSrc = `${assets}pdf.worker.min.mjs`;
     // Draws in a worker too, where the browser can. It frees its memory after each file.
@@ -82,6 +82,22 @@ export async function withPdf<Result>(
   } finally {
     await task.destroy();
   }
+}
+
+/** Keeps a PDF open until `close`, for a page that draws its pages one after another. */
+export function keepPdf(file: File): { document: Promise<PdfDocument>; close: () => void } {
+  let close = () => {};
+  const closed = new Promise<void>((resolve) => {
+    close = resolve;
+  });
+  const document = new Promise<PdfDocument>((resolve, reject) => {
+    withPdf(file, (opened) => {
+      resolve(opened);
+      return closed;
+    }).catch(reject);
+  });
+  document.catch(() => {});
+  return { document, close };
 }
 
 async function readDocument(document: PdfDocument): Promise<FileInfo> {

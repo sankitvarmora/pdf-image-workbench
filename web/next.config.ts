@@ -18,9 +18,9 @@ const nextConfig: NextConfig = {
         source: '/:path*',
         headers: securityHeaders(process.env, process.env.NODE_ENV === 'development'),
       },
-      // PDF.js with its WASM files. The version is in the address, so they never change.
+      // PDF.js and qpdf, with their WASM files. The version is in the address, so they never change.
       {
-        source: '/pdfjs/:version/:path*',
+        source: '/:engine(pdfjs|qpdf)/:version/:path*',
         headers: [
           { key: 'Cache-Control', value: 'public, max-age=31536000, immutable' },
           // For NEXT_PUBLIC_ASSETS_URL, which serves them from another address.
@@ -46,6 +46,11 @@ const nextConfig: NextConfig = {
     ];
   },
   turbopack: {
+    resolveAlias: {
+      fs: { browser: './lib/empty-module.ts' },
+      path: { browser: './lib/empty-module.ts' },
+      crypto: { browser: './lib/empty-module.ts' },
+    },
     rules: {
       '*.css': {
         loaders: ['@tailwindcss/turbopack'],

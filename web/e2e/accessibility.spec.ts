@@ -1,7 +1,18 @@
 import axe, { type AxeResults } from 'axe-core';
 import type { Page } from '@playwright/test';
 import { liveTools } from '../lib/tools';
-import { download, expect, openWith, sample, start, test, thumbnail } from './tool';
+import {
+  download,
+  expect,
+  openEditor,
+  openWith,
+  pressTool,
+  sample,
+  saveFrom,
+  start,
+  test,
+  thumbnail,
+} from './tool';
 
 // Checks every kind of page with axe, in light and dark, on a phone and a wide screen. axe finds
 // missing names, wrong roles and faint text. It can't tell if a page makes sense by ear.
@@ -11,7 +22,7 @@ const pages = [
   '/tools',
   '/blog',
   '/blog/compress-pdf-under-100kb',
-  '/organize-pdf',
+  '/html-to-pdf',
   '/help',
   '/about',
   '/privacy',
@@ -47,6 +58,8 @@ function findLayoutProblems(): string[] {
   const controls = 'a[href], button, select, summary, input:not([type=hidden]), [role=switch]';
   for (const control of document.querySelectorAll<HTMLElement>(controls)) {
     if (!control.checkVisibility({ visibilityProperty: true })) continue;
+    // As large as what the person added. The list beside the page has a large button for each.
+    if (control.matches('[data-page] [aria-pressed]')) continue;
     // A link in the middle of a text can't be taller than its line.
     if (getComputedStyle(control).display === 'inline') continue;
     // Shown only once it has focus, such as "Skip to content".
@@ -86,6 +99,31 @@ for (const { name, viewport } of screens) {
         await start(page, 'Compress PDF');
         await download(page);
         expect(await problemsOn(page), 'when done').toEqual([]);
+      });
+
+      test('every step of the editors', async ({ page }) => {
+        const file = sample('pdf/normal.pdf');
+        await openEditor(page, 'organize-pdf', file);
+        await page.getByRole('checkbox', { name: 'Select page 2' }).click();
+        expect(await problemsOn(page), 'organize').toEqual([]);
+
+        await openEditor(page, 'sign-pdf', file);
+        await pressTool(page, 'Signature');
+        await page.getByRole('tab', { name: 'Type' }).click();
+        await page.getByRole('textbox', { name: 'Your name' }).fill('Meena Patil');
+        expect(await problemsOn(page), 'making a signature').toEqual([]);
+        await page.getByRole('button', { name: 'Use signature' }).click();
+        await expect(page.getByRole('button', { name: 'Top left corner' })).toBeVisible();
+        expect(await problemsOn(page), 'with a signature').toEqual([]);
+        await saveFrom(page, 'Download PDF');
+        expect(await problemsOn(page), 'when saved').toEqual([]);
+
+        await openEditor(page, 'edit-image', sample('image/normal.jpg'));
+        for (const tool of ['Crop', 'Rotate', 'Resize', 'Filters', 'Adjust']) {
+          await pressTool(page, tool);
+          await expect(page.getByRole('heading', { name: tool, exact: true })).toBeVisible();
+          expect(await problemsOn(page), tool).toEqual([]);
+        }
       });
 
       test('the menu', async ({ page }) => {
@@ -175,6 +213,25 @@ test.describe('with the keyboard', () => {
     await page.keyboard.press('Escape');
     await expect(menu).toBeHidden();
     await expect(button).toBeFocused();
+  });
+
+  test('signs and edits a PDF', async ({ page }) => {
+    await openEditor(page, 'edit-pdf', sample('pdf/normal.pdf'));
+    // Only the arrow keys can move it, so it starts in the middle of the page.
+    await page
+      .getByRole('toolbar')
+      .getByRole('button', { name: 'Text', exact: true })
+      .press('Enter');
+    await expect(page.getByLabel('Your text')).toBeFocused();
+    await page.keyboard.type('Paid');
+    const item = page.getByRole('main').getByRole('button', { name: 'Paid' }).first();
+    const before = await item.boundingBox();
+    await item.press('Shift+ArrowRight');
+    await item.press('ArrowDown');
+    await expect.poll(async () => (await item.boundingBox())?.x).toBeGreaterThan(before!.x + 10);
+    await expect(item).toBeFocused();
+    await item.press('Delete');
+    await expect(item).toHaveCount(0);
   });
 
   test('reorders, removes and merges files', async ({ page }) => {

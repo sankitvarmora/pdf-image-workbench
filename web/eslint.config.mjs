@@ -7,6 +7,13 @@ export default defineConfig([
   ...nextVitals,
   ...nextTs,
   prettier,
-  globalIgnores(['.next/**', 'out/**', 'build/**', 'public/pdfjs/**', 'next-env.d.ts']),
+  globalIgnores([
+    '.next/**',
+    'out/**',
+    'build/**',
+    'public/pdfjs/**',
+    'public/qpdf/**',
+    'next-env.d.ts',
+  ]),
   globalIgnores(['test-results/**', 'playwright-report/**']),
 ]);

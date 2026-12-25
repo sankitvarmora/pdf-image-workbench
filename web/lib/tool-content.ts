@@ -704,6 +704,287 @@ export const toolContent: Readonly<Record<string, ToolContent | undefined>> = {
       ],
     },
   },
+  'organize-pdf': {
+    seo: {
+      title: 'Organize PDF pages: free, no signup',
+      description:
+        'Move, rotate, copy and delete the pages of a PDF, or add blank ones. Free, with no signup. Your PDF is changed in your browser and never uploaded.',
+    },
+    howTo: {
+      title: 'How to organize the pages of a PDF',
+      steps: [
+        {
+          title: 'Add your PDF',
+          text: 'Drop it on the page, or choose it from your computer or phone.',
+        },
+        { title: 'Move the pages', text: 'Drag a page by its handle to its new place.' },
+        {
+          title: 'Turn, copy or delete',
+          text: 'Select one page or several, then press what you want to do.',
+        },
+        {
+          title: 'Download the result',
+          text: 'Save your new PDF. Your original file doesn’t change.',
+        },
+      ],
+    },
+    faq: {
+      title: 'Questions about organizing PDFs',
+      items: [
+        {
+          question: 'Is my PDF uploaded?',
+          answer: 'No. The pages are moved inside your browser and never sent anywhere.',
+        },
+        {
+          question: 'How do I delete a page?',
+          answer:
+            'Press the bin under the page. To delete several, select them and press Delete. You can undo it.',
+        },
+        {
+          question: 'Can I add pages from another PDF?',
+          answer:
+            'Not here. Join the files with Merge PDF first, then put the pages in order with this tool.',
+        },
+        {
+          question: 'Can I use a PDF that has a password?',
+          answer:
+            'Not while it’s locked. Save a copy without the password first, then add that copy here.',
+        },
+      ],
+    },
+  },
+  'protect-pdf': {
+    seo: {
+      title: 'Protect PDF with a password: free, no signup',
+      description:
+        'Lock a PDF so it only opens with your password. Free, with no signup. Your PDF and your password stay in your browser.',
+    },
+    howTo: {
+      title: 'How to put a password on a PDF',
+      steps: [
+        {
+          title: 'Add your PDF',
+          text: 'Drop it on the page, or choose it from your computer or phone.',
+        },
+        {
+          title: 'Choose a password',
+          text: 'Use at least 6 letters or numbers. A longer one is safer.',
+        },
+        { title: 'Press Protect PDF', text: 'The file is locked in your browser.' },
+        {
+          title: 'Download the result',
+          text: 'Send the password another way than the file, such as by phone.',
+        },
+      ],
+    },
+    faq: {
+      title: 'Questions about protecting PDFs',
+      items: [
+        {
+          question: 'Do you see my file or my password?',
+          answer: 'No. Both stay in your browser, and we never save the password.',
+        },
+        {
+          question: 'What if I forget the password?',
+          answer:
+            'Nobody can open the locked file then, not even us. So keep your original file, which doesn’t change.',
+        },
+        {
+          question: 'How strong is the lock?',
+          answer:
+            'It uses AES-256, the strongest encryption that PDFs have. A short or common password can still be guessed, so choose a long one.',
+        },
+        {
+          question: 'Will the locked file open everywhere?',
+          answer:
+            'Current PDF apps and browsers ask for the password and open it. A very old app may not know this kind of lock.',
+        },
+      ],
+    },
+  },
+  'crop-image': {
+    seo: {
+      title: 'Crop images online: free, no signup',
+      description:
+        'Cut the edges off a JPG, PNG or WebP picture, freely or to a shape such as 1:1 or 16:9. Free, with no signup, and never uploaded.',
+    },
+    howTo: {
+      title: 'How to crop a picture',
+      steps: [
+        {
+          title: 'Add your picture',
+          text: 'Drop it on the page, or choose it. Use a JPG, PNG or WebP.',
+        },
+        { title: 'Choose the part to keep', text: 'Drag the corners or edges of the frame.' },
+        { title: 'Pick a shape if you need one', text: 'Such as a square for a profile photo.' },
+        { title: 'Download the result', text: 'Your original doesn’t change.' },
+      ],
+    },
+    faq: {
+      title: 'Questions about cropping pictures',
+      items: [
+        {
+          question: 'Is my picture uploaded?',
+          answer: 'No. It’s cropped inside your browser and never sent anywhere.',
+        },
+        {
+          question: 'Will my picture lose quality?',
+          answer:
+            'A PNG keeps every pixel you don’t change. A JPG or WebP is saved again with high quality, so you’re unlikely to see a difference.',
+        },
+        {
+          question: 'How do I crop to an exact shape?',
+          answer:
+            'Pick Square, 4:5, 3:2, 16:9 or 9:16. The frame then keeps that shape while you drag it.',
+        },
+        {
+          question: 'Can someone get back the part I cut off?',
+          answer: 'No. The new file holds only the part you kept.',
+        },
+      ],
+    },
+  },
+  'edit-image': {
+    seo: {
+      title: 'Edit photos online: free, no signup',
+      description:
+        'Crop, turn and resize a JPG, PNG or WebP photo, add a filter, or change its light and colors. Free, with no signup, and never uploaded.',
+    },
+    howTo: {
+      title: 'How to edit a photo',
+      steps: [
+        {
+          title: 'Add your picture',
+          text: 'Drop it on the page, or choose it. Use a JPG, PNG or WebP.',
+        },
+        { title: 'Choose a tool', text: 'Crop, Rotate, Resize, Filters or Adjust.' },
+        { title: 'Make your changes', text: 'You see them at once, and can undo each one.' },
+        { title: 'Download the result', text: 'Your original doesn’t change.' },
+      ],
+    },
+    faq: {
+      title: 'Questions about editing photos',
+      items: [
+        {
+          question: 'Is my photo uploaded?',
+          answer: 'No. It’s changed inside your browser and never sent anywhere.',
+        },
+        {
+          question: 'Will my picture lose quality?',
+          answer:
+            'A PNG keeps every pixel you don’t change. A JPG or WebP is saved again with high quality, so you’re unlikely to see a difference.',
+        },
+        {
+          question: 'Does the new photo still show where it was taken?',
+          answer: 'No. The location and camera details aren’t copied into the new file.',
+        },
+        {
+          question: 'Can I write text on the photo?',
+          answer: 'Not here. Use Add watermark to write on a picture.',
+        },
+      ],
+    },
+  },
+  'sign-pdf': {
+    seo: {
+      title: 'Sign PDF online: free, no signup',
+      description:
+        'Draw, type or upload your signature and put it on a PDF, with your name and the date. Free, with no signup, and never uploaded.',
+    },
+    howTo: {
+      title: 'How to sign a PDF',
+      steps: [
+        {
+          title: 'Add your PDF',
+          text: 'Drop it on the page, or choose it from your computer or phone.',
+        },
+        {
+          title: 'Make your signature',
+          text: 'Press Signature. Draw it, type your name, or use a photo of it.',
+        },
+        {
+          title: 'Put it in place',
+          text: 'Drag it to the line, and pull a corner to change its size.',
+        },
+        { title: 'Download the result', text: 'Your original file doesn’t change.' },
+      ],
+    },
+    faq: {
+      title: 'Questions about signing PDFs',
+      items: [
+        {
+          question: 'Is my signature uploaded or saved?',
+          answer: 'No. It stays in your browser, and it’s gone when you close the page.',
+        },
+        {
+          question: 'Is this a digital signature?',
+          answer:
+            'No. It adds a picture of your signature to the page. It isn’t a digital signature certificate (DSC) or an Aadhaar eSign. If you’re not sure which one you need, ask who sent you the form.',
+        },
+        {
+          question: 'Can I use a photo of my signature?',
+          answer:
+            'Yes. Sign on white paper, take a photo and choose Upload. We take the paper out, so only the ink is left.',
+        },
+        {
+          question: 'Can I use a PDF that has a password?',
+          answer:
+            'Not while it’s locked. Save a copy without the password first, then add that copy here.',
+        },
+      ],
+    },
+  },
+  'edit-pdf': {
+    seo: {
+      title: 'Edit PDF online: free, no signup',
+      description:
+        'Add text, highlights, drawings, shapes, pictures and your signature to a PDF. Free, with no signup. Your PDF is never uploaded.',
+    },
+    howTo: {
+      title: 'How to edit a PDF',
+      steps: [
+        {
+          title: 'Add your PDF',
+          text: 'Drop it on the page, or choose it from your computer or phone.',
+        },
+        { title: 'Pick a tool', text: 'Such as Text, Highlight, Draw or Image.' },
+        {
+          title: 'Add it to the page',
+          text: 'Press or drag on the page. You can move and change what you added.',
+        },
+        { title: 'Download the result', text: 'Your original file doesn’t change.' },
+      ],
+    },
+    faq: {
+      title: 'Questions about editing PDFs',
+      items: [
+        {
+          question: 'Is my PDF uploaded?',
+          answer: 'No. It’s changed inside your browser and never sent anywhere.',
+        },
+        {
+          question: 'Can I change the text that is already in the PDF?',
+          answer:
+            'No. This tool adds things on top of the page. To rewrite the text, turn the file into a Word file with PDF to Word.',
+        },
+        {
+          question: 'Can I hide private text with a shape?',
+          answer:
+            'No. Whatever you add lies on top, so the text under it stays in the file and can be copied.',
+        },
+        {
+          question: 'Can I type in Hindi?',
+          answer:
+            'Yes. Hindi text goes into the file as a sharp picture, so it looks right everywhere, but it can’t be searched or copied.',
+        },
+        {
+          question: 'Can I use a PDF that has a password?',
+          answer:
+            'Not while it’s locked. Save a copy without the password first, then add that copy here.',
+        },
+      ],
+    },
+  },
 };
 
 /** The page's title, description, address and preview picture, for the tool's `page.tsx`. */

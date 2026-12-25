@@ -63,7 +63,9 @@ describe('Hindi', () => {
       ...strings(code, /\b(?:label|help|headline|acceptLabel)(?:=|: )/),
       ...strings(code, /new ToolError\(\s*/),
       ...strings(code, /\bstep: \d, action: /),
-    ].filter((text) => !text.includes('${') && !/^\d+ [KM]B$|^(?:PDF|A4|JPG|PNG)$/.test(text));
+    ].filter(
+      (text) => !text.includes('${') && !/^\d+ [KM]B$|^\d+:\d+$|^(?:PDF|A4|JPG|PNG)$/.test(text),
+    );
     expect(texts.length).toBeGreaterThan(20);
     for (const text of texts) expect(isHindi(t(text)), text).toBe(true);
   });

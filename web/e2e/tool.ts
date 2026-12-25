@@ -109,6 +109,36 @@ export async function download(page: Page, timeout = 40_000): Promise<Result> {
   return { name: file.suggestedFilename(), bytes: await readFile(await file.path()) };
 }
 
+/** Opens a file in a tool that has an editor. */
+export const openEditor = (page: Page, slug: string, path: string) =>
+  openWith(page, slug, [path], page.getByRole('toolbar'));
+
+/** Saves from an editor, where one button makes the file and downloads it. */
+export async function saveFrom(
+  page: Page,
+  button: 'Download PDF' | 'Download image',
+): Promise<Result> {
+  const [file] = await Promise.all([
+    page.waitForEvent('download', { timeout: 40_000 }),
+    start(page, button),
+  ]);
+  await expect(main(page).getByRole('heading', { name: 'Saved to your downloads' })).toBeVisible();
+  return { name: file.suggestedFilename(), bytes: await readFile(await file.path()) };
+}
+
+/** Presses a button in the row of tools of an editor. */
+export const pressTool = (page: Page, name: string) =>
+  page.getByRole('toolbar').getByRole('button', { name, exact: true }).click();
+
+/** Drags from one place on the screen to another, in small steps as a hand does. */
+export async function drag(page: Page, from: [number, number], to: [number, number]) {
+  await page.mouse.move(...from);
+  await page.mouse.down();
+  await page.mouse.move((from[0] + to[0]) / 2, (from[1] + to[1]) / 2, { steps: 4 });
+  await page.mouse.move(...to, { steps: 4 });
+  await page.mouse.up();
+}
+
 /** Starts the tool, and expects it to stop with this message. */
 export async function expectFailure(page: Page, button: string, message: string) {
   await start(page, button);

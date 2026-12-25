@@ -64,6 +64,21 @@ export async function readPdf({ bytes }: Result): Promise<Pdf> {
   }
 }
 
+/** Where a text starts on the first page as it's shown, in points from the top left. */
+export async function findText({ bytes }: Result, wanted: string): Promise<[number, number]> {
+  const task = getDocument({ data: new Uint8Array(bytes), verbosity: VerbosityLevel.ERRORS });
+  try {
+    const page = await (await task.promise).getPage(1);
+    const { items } = await page.getTextContent();
+    const item = items.find((other) => 'str' in other && other.str === wanted);
+    if (!item || !('transform' in item)) throw new Error(`The page has no "${wanted}"`);
+    const [, , , , x, y] = item.transform as number[];
+    return page.getViewport({ scale: 1 }).convertToViewportPoint(x, y) as [number, number];
+  } finally {
+    await task.destroy();
+  }
+}
+
 /** Unpacks a Word file, which also checks that the ZIP is whole, and returns its text. */
 export function readDocx({ bytes }: Result): string {
   const parts = unzipSync(bytes);
