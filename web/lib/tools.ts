@@ -114,7 +114,8 @@ export const tools: readonly Tool[] = [
     category: 'pdf',
     accepts: ['pdf'],
     description: 'Pull pages into separate files',
-    status: 'planned',
+    intro: 'Take pages out of a PDF, or save every page as its own file.',
+    status: 'live',
   },
   {
     name: 'Compress PDF',
@@ -189,7 +190,8 @@ export const tools: readonly Tool[] = [
     category: 'image',
     accepts: ['image'],
     description: 'Set an exact width and height',
-    status: 'planned',
+    intro: 'Set the width and height of your pictures, in pixels or percent.',
+    status: 'live',
   },
   {
     name: 'Compress image',
@@ -198,7 +200,8 @@ export const tools: readonly Tool[] = [
     category: 'image',
     accepts: ['image'],
     description: 'Make a picture smaller to send',
-    status: 'planned',
+    intro: 'Make pictures smaller, or fit them under a size limit such as 50 KB.',
+    status: 'live',
   },
   {
     name: 'Rotate image',
@@ -207,7 +210,8 @@ export const tools: readonly Tool[] = [
     category: 'image',
     accepts: ['image'],
     description: 'Turn a picture the right way up',
-    status: 'planned',
+    intro: 'Turn pictures the right way up, or make a mirror image.',
+    status: 'live',
   },
   {
     name: 'Add watermark',
@@ -216,7 +220,8 @@ export const tools: readonly Tool[] = [
     category: 'image',
     accepts: ['image'],
     description: 'Put your name on a picture',
-    status: 'planned',
+    intro: 'Write your name or your shop on your pictures.',
+    status: 'live',
   },
   {
     name: 'Edit image',
@@ -278,7 +283,8 @@ export const tools: readonly Tool[] = [
     category: 'convert',
     accepts: ['pdf'],
     description: 'Save each page as a picture',
-    status: 'planned',
+    intro: 'Save the pages of a PDF as JPG or PNG pictures.',
+    status: 'live',
   },
   {
     name: 'JPG to PDF',
@@ -287,7 +293,8 @@ export const tools: readonly Tool[] = [
     category: 'convert',
     accepts: ['image'],
     description: 'Put your pictures in one PDF',
-    status: 'planned',
+    intro: 'Put your pictures in one PDF, in the order you want.',
+    status: 'live',
   },
   {
     name: 'HEIC to JPG',

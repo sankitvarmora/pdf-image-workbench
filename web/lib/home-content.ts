@@ -31,7 +31,7 @@ export const homeFaq: readonly FaqItem[] = [
   },
   {
     question: 'Which files can I use?',
-    answer: 'PDF, Word, Excel, PowerPoint, JPG, PNG and HEIC. Each tool lists the types it opens.',
+    answer: 'PDF, Word, Excel, PowerPoint, JPG, PNG and WebP. Each tool lists the types it opens.',
   },
   {
     question: 'Is there a file size limit?',

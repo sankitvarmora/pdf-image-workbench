@@ -34,6 +34,8 @@ export interface ToolOptionsProps<Options> {
   value: Options;
   onChange: (value: Options) => void;
   files: readonly File[];
+  /** Pages in the first file, once they're counted. */
+  pages?: number;
 }
 
 export interface FileInfo {
@@ -69,7 +71,7 @@ export interface ToolPageProps<Options> {
   /** The settings in a few words, for the closed options bar on phones. */
   describeOptions?: (options: Options) => string;
   /** Says what is wrong with the settings, such as an empty field. The button is off until then. */
-  checkOptions?: (options: Options) => string | undefined;
+  checkOptions?: (options: Options, files: readonly ToolFile[]) => string | undefined;
 
   process: ProcessFiles<Options>;
   /** The same verb twice, such as "Merge" and "Merging". */
@@ -77,7 +79,7 @@ export interface ToolPageProps<Options> {
   /** Names of the steps that `process` reports, in order. */
   steps?: readonly string[];
 
-  /** What the tool makes, such as "PDF" or "image". */
+  /** What the tool makes, such as "PDF" or "image". A result that ends in .zip is called "ZIP". */
   resultNoun: string;
   /** The result band, such as "75% smaller". Leave out when there is nothing to compare. */
   describeResult?: (
@@ -307,12 +309,13 @@ export function ToolPage<Options>({
     if (job.status === 'done') {
       const { output } = job;
       const kind = fileKind(output);
+      const noun = output.name.endsWith('.zip') ? 'ZIP' : resultNoun;
       return (
         <div className="space-y-8">
           <DownloadState
             status={job.saved ? 'saved' : 'ready'}
             fileName={output.name}
-            noun={resultNoun}
+            noun={noun}
             result={job.result}
             onDownload={() => {
               downloadFile(output);
@@ -325,7 +328,7 @@ export function ToolPage<Options>({
           />
           {/* Every tool turns away a file over the limit, so don't suggest any. */}
           {kind && output.size <= maxFileBytes && (
-            <NextTools tools={nextTools(tool, kind)} noun={resultNoun} onPick={passOutput} />
+            <NextTools tools={nextTools(tool, kind)} noun={noun} onPick={passOutput} />
           )}
         </div>
       );
@@ -379,7 +382,7 @@ export function ToolPage<Options>({
       );
     }
 
-    const blocker = whyBlocked(files, minFiles) ?? checkOptions?.(options);
+    const blocker = whyBlocked(files, minFiles) ?? checkOptions?.(options, files);
     return (
       <FilesView
         files={files}
@@ -408,6 +411,7 @@ export function ToolPage<Options>({
                 value={options}
                 onChange={setOptions}
                 files={files.map((item) => item.file)}
+                pages={files[0].pages}
               />
             )}
           </OptionsPanel>

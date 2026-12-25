@@ -15,6 +15,17 @@ Samples for the browser tests in [web/e2e](../web/e2e), and for trying a tool by
 
 The password is `test1234`.
 
+The folder `image` has pictures:
+
+| File | What it is |
+|---|---|
+| `normal.jpg`, `normal.webp` | A photo, 1200 and 600 pixels wide |
+| `large.jpg` | 24 megapixels |
+| `corners.png` | 400 x 200, red, green, blue and yellow in the corners, to see which way up it is |
+| `turned.jpg` | `corners` on its side, with a note to turn it and a made-up camera and place, as phones save it |
+| `transparent.png` | `corners` with nothing on its left half |
+| `corrupted.jpg` | the first 300 bytes of `normal.jpg` |
+
 "Large" means many pages, not many MB, because Git keeps every version of a file forever. The tests make the really big ones when they run: a file over the limit of 100 MB, and a merged PDF over 20 MB.
 
 To change a file, change [make_files.py](make_files.py) and run it. The tests look for words and page counts in these files.

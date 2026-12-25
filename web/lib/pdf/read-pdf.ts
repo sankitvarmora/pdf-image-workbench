@@ -4,7 +4,7 @@ import { limits } from '@/src/config/limits';
 
 // PDF.js, loaded when the first PDF is added. The legacy build also runs in older browsers.
 type PdfJs = typeof import('pdfjs-dist/legacy/build/pdf.mjs');
-type PdfDocument = Awaited<ReturnType<PdfJs['getDocument']>['promise']>;
+export type PdfDocument = Awaited<ReturnType<PdfJs['getDocument']>['promise']>;
 
 /** Twice the size on the page, so it's sharp on phones. */
 const preview = { width: 400, height: 300, timeout: 10_000 };
@@ -37,12 +37,19 @@ function loadEngine() {
  */
 export function readPdf(file: File): Promise<FileInfo> {
   // One at a time, because twenty at once would fill a phone's memory.
-  const result = queue.then(() => readNow(file));
+  const result = queue.then(() => withPdf(file, readDocument));
   queue = result.catch(() => {});
   return result;
 }
 
-async function readNow(file: File): Promise<FileInfo> {
+/**
+ * Opens a PDF with PDF.js for as long as `work` takes, to draw or read its pages. Throws the
+ * same errors as `readPdf`.
+ */
+export async function withPdf<Result>(
+  file: File,
+  work: (document: PdfDocument) => Promise<Result>,
+): Promise<Result> {
   const { pdfjs, worker, assets } = await loadEngine();
   const range = new pdfjs.PDFDataRangeTransport(file.size, null);
   const task = pdfjs.getDocument({
@@ -68,7 +75,7 @@ async function readNow(file: File): Promise<FileInfo> {
   unreadable.catch(() => {});
 
   try {
-    return await Promise.race([readDocument(task.promise), unreadable]);
+    return await Promise.race([task.promise.then(work), unreadable]);
   } catch (error) {
     if (error instanceof pdfjs.PasswordException) throw hasPassword();
     throw error;
@@ -77,8 +84,7 @@ async function readNow(file: File): Promise<FileInfo> {
   }
 }
 
-async function readDocument(opening: Promise<PdfDocument>): Promise<FileInfo> {
-  const document = await opening;
+async function readDocument(document: PdfDocument): Promise<FileInfo> {
   // Some files open without a password, but still need one to be changed.
   const { info } = await document.getMetadata();
   if ('EncryptFilterName' in info && info.EncryptFilterName) throw hasPassword();

@@ -63,7 +63,7 @@ describe('Hindi', () => {
       ...strings(code, /\b(?:label|help|headline|acceptLabel)(?:=|: )/),
       ...strings(code, /new ToolError\(\s*/),
       ...strings(code, /\bstep: \d, action: /),
-    ].filter((text) => !text.includes('${') && !/^\d+ [KM]B$|^PDF$/.test(text));
+    ].filter((text) => !text.includes('${') && !/^\d+ [KM]B$|^(?:PDF|A4|JPG|PNG)$/.test(text));
     expect(texts.length).toBeGreaterThan(20);
     for (const text of texts) expect(isHindi(t(text)), text).toBe(true);
   });
@@ -101,6 +101,13 @@ describe('Hindi', () => {
     'File 2 is larger than 100 MB. Make it smaller or split it, then try again.',
     'Merge another',
     'Compress another',
+    'Rotate 2 files',
+    'Now 1200 × 800 pixels.',
+    'Type pages from 1 to 12, such as 1-3, 5.',
+    'Your ZIP is ready',
+    'Do more with this image',
+    'Turn left, mirrored',
+    'Your picture.jpg would be over 100 megapixels. Choose a smaller size, then try again.',
     'Convert another',
     'Read another',
     'Your original file is unchanged.',

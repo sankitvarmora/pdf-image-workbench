@@ -11,8 +11,9 @@ import {
   type PDFObject,
 } from 'pdf-lib';
 import { isActive } from '@/lib/pdf/active-content';
-import { asNumber, isName, textKey, type MaybeObject } from '@/lib/pdf/pdf-objects';
+import { asArray, asNumber, isName, textKey, type MaybeObject } from '@/lib/pdf/pdf-objects';
 import { visibleBox, type SourcePage, type SourcePdf } from '@/lib/pdf/source-pdf';
+import { fieldsOnOtherPages } from './other-fields';
 import { placeOnA4, placeX, placeY, type Placement } from './page-size';
 
 // Parts of a file that mean nothing in another one. A page that isn't in the page tree was
@@ -33,6 +34,8 @@ export interface CopiedPage {
  * pages that aren't in the file. This gives each page its new reference first.
  */
 export class PageCopier {
+  /** Set when some pages of the file stay out, so what belongs to them must too. */
+  private readonly isPart: boolean;
   readonly pages: CopiedPage[] = [];
   private readonly copied = new Map<PDFRef, PDFObject>();
   private readonly waiting: { from: PDFObject; to: PDFRef }[] = [];
@@ -40,9 +43,16 @@ export class PageCopier {
   constructor(
     readonly source: SourcePdf,
     readonly target: PDFContext,
-    makeA4: boolean,
+    {
+      makeA4 = false,
+      pages = source.pages,
+    }: { makeA4?: boolean; pages?: readonly SourcePage[] } = {},
   ) {
-    for (const { ref, entries } of source.pages) {
+    this.isPart = source.pages.some((page) => !pages.includes(page));
+    if (this.isPart) {
+      for (const ref of fieldsOnOtherPages(source, pages)) this.copied.set(ref, PDFNull);
+    }
+    for (const { ref, entries } of pages) {
       const box = makeA4 ? visibleBox(source.context, (key) => entries.get(key)) : undefined;
       const page = {
         ref: target.nextRef(),
@@ -53,7 +63,7 @@ export class PageCopier {
       // A file can list one page twice. Links then go to the first.
       if (!this.copied.has(ref)) this.copied.set(ref, page.ref);
     }
-    source.pages.forEach((page, index) => this.copyPage(page, this.pages[index]));
+    pages.forEach((page, index) => this.copyPage(page, this.pages[index]));
     this.finish();
   }
 
@@ -114,11 +124,25 @@ export class PageCopier {
         // A signature is only valid for the file it was made in. Its picture stays.
       } else if (isActive(dict, key, value)) {
         // Scripts and programs. See lib/pdf/active-content.ts.
+      } else if (this.isPart && key === PDFName.of('Kids')) {
+        result.set(key, this.copyKids(value));
       } else {
         result.set(key, this.copy(value));
       }
     }
     return result;
+  }
+
+  /** Leaves out the form fields of pages that stay behind. */
+  private copyKids(value: PDFObject): PDFObject {
+    const kids = asArray(this.source.context, value);
+    if (!kids) return this.copy(value);
+    const list = PDFArray.withContext(this.target);
+    for (const kid of kids.asArray()) {
+      const copy = this.copy(kid);
+      if (copy !== PDFNull) list.push(copy);
+    }
+    return list;
   }
 
   /** Where a link or bookmark goes. Undefined when that page doesn't exist. */

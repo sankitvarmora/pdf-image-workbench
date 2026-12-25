@@ -4,7 +4,7 @@ import type { FileKind } from './tools';
 /** What counts as each kind, in the format of `<input accept>`. */
 const acceptByKind: Record<FileKind, string> = {
   pdf: '.pdf,application/pdf',
-  image: '.jpg,.jpeg,.png,image/jpeg,image/png',
+  image: '.jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp',
   heic: '.heic,.heif,image/heic,image/heif',
 };
 const kinds: readonly FileKind[] = ['pdf', 'image', 'heic'];

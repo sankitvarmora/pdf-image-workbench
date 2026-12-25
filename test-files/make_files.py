@@ -139,5 +139,34 @@ def pdf():
             target.save(folder / f"{name}.pdf")
 
 
+def image():
+    folder = HERE / "image"
+    folder.mkdir(exist_ok=True)
+    normal = Image.open(photo(0, 1200))
+    normal.save(folder / "normal.jpg", quality=88)
+    normal.resize((600, 600 * normal.height // normal.width)).save(folder / "normal.webp", quality=80)
+    # Only the header, so nothing of it can be opened.
+    (folder / "corrupted.jpg").write_bytes((folder / "normal.jpg").read_bytes()[:300])
+    # 24 megapixels, as from a good camera.
+    normal.resize((6000, 4000)).save(folder / "large.jpg", quality=30)
+
+    # A color in each corner shows which way up it is: red, green, blue, yellow.
+    corners = Image.new("RGB", (400, 200))
+    for place, color in [((0, 0), "red"), ((200, 0), "lime"), ((0, 100), "blue"), ((200, 100), "yellow")]:
+        corners.paste(Image.new("RGB", (200, 100), color), place)
+    corners.save(folder / "corners.png")
+    # As a phone saves it: on its side, with a note to turn it, and the place where it was taken.
+    exif = Image.Exif()
+    exif[0x0112] = 6
+    exif[0x010F] = "Papertuck Camera"
+    exif.get_ifd(0x8825).update({1: "N", 2: (26.0, 55.0, 0.0), 3: "E", 4: (75.0, 49.0, 0.0)})
+    corners.rotate(90, expand=True).save(folder / "turned.jpg", quality=95, exif=exif)
+    # Nothing on the left half.
+    clear = corners.convert("RGBA")
+    clear.paste((0, 0, 0, 0), (0, 0, 200, 200))
+    clear.save(folder / "transparent.png")
+
+
 office()
 pdf()
+image()

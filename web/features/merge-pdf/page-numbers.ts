@@ -1,6 +1,6 @@
 import { PDFDict, PDFName, type PDFContext, type PDFRef } from 'pdf-lib';
 import { asNumber, childDict } from '@/lib/pdf/pdf-objects';
-import { wrapContent } from './page-size';
+import { wrapContent } from '@/lib/pdf/page-size';
 import { visibleBox } from '@/lib/pdf/source-pdf';
 
 const fontName = 'PageNumberFont';

@@ -10,7 +10,7 @@ import {
 } from 'pdf-lib';
 import { describe, expect, it } from 'vitest';
 import { compressFile, type CompressGoal } from './compress';
-import { readJpeg } from './jpeg';
+import { readJpeg } from '@/lib/pdf/jpeg';
 import { readCommands } from './picture-sizes';
 import { undoPngFilter, type EncodeJpeg } from './pictures';
 

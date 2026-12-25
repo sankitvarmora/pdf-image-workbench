@@ -23,7 +23,7 @@ Until `legalReviewed` in `web/lib/legal.ts` is `true`, the pages say that they a
 | Statement | Code or setting |
 |---|---|
 | Which tools use the browser and which the server | `onServer` in `web/lib/tools.ts`. The pages read it |
-| Browser tools send no file | Browser tests of Merge and Compress, and `web/lib/security-headers.ts` |
+| Browser tools send no file | Browser tests of every browser tool, and `web/lib/security-headers.ts` |
 | Results over 20 MB stay in the browser's storage until the tab closes | `web/lib/disk-files.ts` |
 | Upload starts with the button, without the file's name | `web/lib/server-job.ts` |
 | Upload deleted when the work ends, result after 1 hour, check every minute | `api/internal/worker/`, `api/internal/expiry/`, setting `FILE_TTL` |

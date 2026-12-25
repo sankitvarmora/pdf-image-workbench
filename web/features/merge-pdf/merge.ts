@@ -1,12 +1,12 @@
 import { PDFDocument, PDFName, PDFNumber, type PDFDict } from 'pdf-lib';
 import { siteName } from '@/lib/site';
 import { ToolError, type ToolProgress } from '@/lib/tool-job';
-import { copyBookmarks, writeBookmarks } from './bookmarks';
-import { FormMerger } from './forms';
-import { LayerMerger } from './layers';
-import { PageCopier } from './page-copier';
+import { copyBookmarks, writeBookmarks } from '@/lib/pdf/bookmarks';
+import { FormMerger } from '@/lib/pdf/forms';
+import { LayerMerger } from '@/lib/pdf/layers';
+import { PageCopier } from '@/lib/pdf/page-copier';
 import { addNumberFont, addPageNumber } from './page-numbers';
-import { resizePage } from './page-size';
+import { resizePage } from '@/lib/pdf/page-size';
 import { PdfWriter } from '@/lib/pdf/pdf-writer';
 import { isOutOfMemory, readBytes } from '@/lib/pdf/read-bytes';
 import { openPdf } from '@/lib/pdf/source-pdf';
@@ -67,7 +67,9 @@ export async function mergeFiles(
     for (const file of files) {
       const bytes = await readBytes(file);
       try {
-        addFile(new PageCopier(await openPdf(bytes), context, settings.pageSize === 'a4'));
+        addFile(
+          new PageCopier(await openPdf(bytes), context, { makeA4: settings.pageSize === 'a4' }),
+        );
       } catch (error) {
         throw isOutOfMemory(error) ? error : cannotMerge(file, error);
       }

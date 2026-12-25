@@ -123,7 +123,7 @@ All licences must be re-checked by the licence CI job (§3.3) whenever versions 
 | Tool | Release | Where | Implementation | Libraries (licence) |
 |---|---|---|---|---|
 | Merge PDF | MVP | 🖥️ | Own copier on top of pdf-lib's objects in a Web Worker, so links, bookmarks and forms survive (`copyPages` breaks them) | pdf-lib (MIT), PDF.js thumbnails (Apache-2.0) |
-| Split PDF | MVP | 🖥️ | Ranges / every N → multiple docs → ZIP | pdf-lib, fflate (MIT) |
+| Split PDF | Built | 🖥️ | Every page, groups of pages, or ranges, in one PDF or several. Copies pages with the same copier as Merge, so links and forms survive. Fields, values and bookmarks of the pages left behind are dropped. Several files come in a ZIP that isn't packed further | pdf-lib, fflate (MIT) |
 | Compress PDF | Built | 🖥️ | Finds how large each picture is shown, scales it to 200, 150 or 100 dpi, and writes it as JPEG with the browser's own encoder. Then drops unused objects and packs the rest into object streams. Left alone: CMYK, 1-bit, JPEG 2000 and indexed pictures, and masks. MozJPEG or qpdf.wasm could save a little more, but add a download | pdf-lib (MIT) |
 | Compress PDF to target size | Built | 🖥️ | Binary search over 10 levels of dpi and quality, 4 passes at most. The lowest is 72 dpi, where a scan can still be read. If that is too large, the person gets the smallest result and a note. 1 KB counts as 1000 bytes, so the result passes on forms that count either way | pdf-lib (MIT) |
 | Organize pages | MVP | 🖥️ | Thumbnail grid (PDF.js) with drag-and-drop (dnd-kit, MIT) → pdf-lib rebuild | pdf-lib, PDF.js, dnd-kit (MIT) |
@@ -149,14 +149,14 @@ All licences must be re-checked by the licence CI job (§3.3) whenever versions 
 
 | Tool | Release | Where | Implementation | Libraries (licence) |
 |---|---|---|---|---|
-| Compress image | MVP | 🖥️ | Decode → re-encode (MozJPEG / WebP / OxiPNG / lossy PNG) with a before/after slider | jSquash (Apache-2.0), UPNG.js (MIT) |
-| Compress to target KB | MVP | 🖥️ | Binary search on quality, then scale down if needed; guarantees ≤ max KB and tries to stay ≥ min KB (exam forms reject *too small* files too) | jSquash, pica (MIT) |
-| Resize image | MVP | 🖥️ | px / % / cm / mm / inch at DPI; write DPI into JPEG JFIF/EXIF | pica, piexifjs (MIT) |
+| Compress image | Built | 🖥️ | Browser's own JPG and WebP encoder at three qualities. PNG gets 256 or 64 colors, and keeps its transparency. Gives back the original if it was smaller | Canvas, UPNG.js (MIT) |
+| Compress to target KB | Built | 🖥️ | Part of Compress image. Binary search on quality, then fewer pixels if needed. 1 KB counts as 1000 bytes. The lower limit of some exam forms isn't built yet | Canvas, UPNG.js (MIT) |
+| Resize image | Built | 🖥️ | px and %, one picture or 20. cm, mm, inch and DPI aren't built yet | Canvas |
 | Crop image | MVP | 🖥️ | Ratios and passport presets | react-easy-crop (MIT) |
 | **Exam photo & signature maker** | MVP | 🖥️ | Presets (JSON, §7) → face-centred auto-crop → resize → name/date-on-photo (canvas text, which shapes Hindi natively) → photo+signature joiner → compress into the KB range. Signature mode: threshold/clean background | MediaPipe face detector (Apache-2.0), pica, jSquash, own code |
-| Rotate / flip | MVP | 🖥️ | Canvas transforms; batch | Native Canvas / OffscreenCanvas |
+| Rotate / flip | Built | 🖥️ | Quarter turns and mirror image. All image tools follow the camera's note about which way is up, and leave the camera data out | OffscreenCanvas |
 | Passport photo sheet | V1 | 🖥️ | Tile on A4/4×6 with cut marks → JPG or PDF | Canvas, pdf-lib |
-| Watermark image | V1 | 🖥️ | Text/logo, tiling, batch | Canvas |
+| Watermark image | Built | 🖥️ | Text in a corner, the middle or all over, in the device's font, which has Indian scripts. A logo isn't built yet | Canvas |
 | Basic photo editor | V1 | 🖥️ | Brightness, contrast, sharpen (convolution), filters, text | Konva, Canvas filters |
 | Remove background | V1 | 🖥️ (WebGPU/WASM) → ☁️ fallback | Segmentation model in a worker. **Models: BiRefNet-lite (MIT) or U²-Net/u2netp (Apache-2.0), exported to ONNX and quantised.** Avoid `@imgly/background-removal` (AGPL) and BRIA RMBG models (non-commercial licence) | onnxruntime-web (MIT); server: onnxruntime_go (MIT) |
 | Blur faces / regions | V1 | 🖥️ | Detect faces → Gaussian/pixelate | MediaPipe (Apache-2.0) |
@@ -168,8 +168,8 @@ All licences must be re-checked by the licence CI job (§3.3) whenever versions 
 
 | Tool | Release | Where | Implementation | Libraries (licence) |
 |---|---|---|---|---|
-| JPG/PNG/WebP/HEIC → PDF | MVP | 🖥️ | Decode → embed (JPEG passthrough without re-encode where possible) | pdf-lib, jSquash. **HEIC:** see note below |
-| PDF → JPG/PNG | MVP | 🖥️ | Render at chosen DPI → encode → ZIP | PDF.js, jSquash, fflate |
+| JPG/PNG/WebP → PDF | Built | 🖥️ | Most JPGs go in unchanged, without their camera data. PNG keeps every pixel. WebP, print colors and JPGs that the camera saved on their side become a new JPG. A4 pages or pages as large as each picture. **HEIC isn't built:** see note below | pdf-lib |
+| PDF → JPG/PNG | Built | 🖥️ | PDF.js draws each page at 96, 150 or 300 dpi, up to 16 megapixels, the most an iPhone can draw. Several come in a ZIP | PDF.js, fflate |
 | Image format converter | MVP | 🖥️ | JPG ↔ PNG ↔ WebP ↔ AVIF; HEIC → JPG | jSquash (AVIF via libaom, BSD-2) |
 | Word → PDF | Built | ☁️ | LibreOffice headless in a sandbox (§8.2); Indic fonts installed in the image. DOCX and DOC | LibreOffice (MPL-2.0), Noto, Carlito, Liberation (OFL), Caladea (Apache-2.0) |
 | Excel → PDF, PPT → PDF | Built | ☁️ | Same as Word → PDF. XLSX, XLS, PPTX and PPT | Same |
@@ -556,7 +556,7 @@ A tool error, a crash or a timeout ends the job, because it would only happen ag
 ### 9.2 What a bad file can do
 
 - **Names:** the server never reads the name of an upload. Files in the storage and on the disk have random ids and numbers.
-- **Scripts in PDFs:** the files we make have no scripts, no links that start a program, and nothing that runs when they open. Merge and Compress keep the scripts of fillable forms, which add up totals. If Compress can't make a file smaller, it gives back the person's own file as it was. OCR takes all scripts out.
+- **Scripts in PDFs:** the files we make have no scripts, no links that start a program, and nothing that runs when they open. Merge, Split and Compress keep the scripts of fillable forms, which add up totals. If Compress can't make a file smaller, it gives back the person's own file as it was. OCR takes all scripts out.
 - **SVG:** no tool takes it. The picture preview refuses it, with every type whose size we can't read first.
 - **Office files:** LibreOffice runs with macros off and without loading linked files, in a sandbox without a network.
 - **A tool that a file took over:** it runs without our keys, can't write a file over 1 GB (3 GB for the `go` engine), leaves no memory dump, and can't put its own text into our log or answers. Its result must be a plain file.
@@ -654,7 +654,7 @@ Vercel's own CDN follows these headers without any setup. To take the large file
 5. Check it: ask twice for `/pdfjs/<version>/wasm/openjpeg.wasm` with `curl -I`. The second answer must say `cf-cache-status: HIT`.
 
 - Put new engines in a folder with their version in its name, add them to the first rule in `next.config.ts`, and load them from `NEXT_PUBLIC_ASSETS_URL` too.
-- **Never set Next.js's `assetPrefix`.** Browsers don't start a Web Worker from another address, so Merge and Compress stop working. We tried it.
+- **Never set Next.js's `assetPrefix`.** Browsers don't start a Web Worker from another address, so the browser tools stop working. We tried it.
 - Don't let a CDN keep the pages themselves, unless each deploy clears it. Next.js marks them to be kept for a year.
 
 ---
@@ -667,7 +667,7 @@ Vercel's own CDN follows these headers without any setup. To take the large file
 - **CI:** `.github/workflows/ci.yml` checks formatting, lint, types and tests of the site and the API on every push, and runs every tool in Chromium against the real engines.
 - **Browser tests:** `web/e2e` puts the files in `test-files/` (normal, large, corrupted, with a password, scanned) through each live tool, and opens the result. Not covered yet: Safari's engine (WebKit) and phones.
 - **Performance budgets in CI:** initial JS ≤ 200 KB gzip per tool page; Lighthouse CI for LCP/CLS on a throttled mobile profile.
-- **Privacy test:** the browser tests fail if Merge or Compress sends anything (§4.5).
+- **Privacy test:** the browser tests fail if a browser tool sends anything (§4.5).
 
 ### 11.1 Status page and alerts
 

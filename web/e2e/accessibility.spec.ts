@@ -11,7 +11,7 @@ const pages = [
   '/tools',
   '/blog',
   '/blog/compress-pdf-under-100kb',
-  '/split-pdf',
+  '/organize-pdf',
   '/help',
   '/about',
   '/privacy',

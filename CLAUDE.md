@@ -4,7 +4,7 @@
 
 A privacy-first website of PDF and image tools, built for India first. Most tools run in the user's browser, so files never leave the device. The Go API is only for work a browser can't do well. "Papertuck" is a working name.
 
-**Status:** shared layout, reusable components, the `ToolPage` template and the home page are built. Live tools: Merge PDF and Compress PDF (in the browser), and Word, Excel and PowerPoint to PDF, PDF to Word and OCR PDF (on the server, through the job API). Each live tool has a Hindi page at `/hi/<slug>`, and `/blog` has guides. `/about`, `/privacy` and `/terms` are drafts until a lawyer has reviewed them.
+**Status:** shared layout, reusable components, the `ToolPage` template and the home page are built. Live tools in the browser: Merge, Split and Compress PDF, PDF to JPG, JPG to PDF, and Rotate, Resize, Compress and Watermark image. On the server, through the job API: Word, Excel and PowerPoint to PDF, PDF to Word and OCR PDF. Each live tool has a Hindi page at `/hi/<slug>`, and `/blog` has guides. `/about`, `/privacy` and `/terms` are drafts until a lawyer has reviewed them.
 
 Read before building:
 
@@ -84,8 +84,13 @@ web/
   lib/pdf/            Opening, reading and writing PDFs, shared by the PDF tools
   lib/pdf/active-content.ts Takes scripts and programs out of the PDFs we make
   lib/security-headers.ts Content-Security-Policy and the other headers of every page
+  lib/pdf/copy-pages.ts Makes a PDF from some pages of another, without a trace of the others
+  lib/pdf/page-ranges.ts Reads pages that someone typed, such as 1-3, 5
   lib/pdf/read-pdf.ts Page count and preview of a PDF, for `readFile`
   lib/image/read-image.ts Small preview of a picture, for `readFile`
+  lib/image/picture.ts Opens, draws and saves pictures in a worker. `editPictures` does several
+  lib/image/formats.ts What image tools accept, and the type of a file by its first bytes
+  lib/zip.ts          Puts several results in one ZIP
   lib/image/image-size.ts Size of a picture from its header, without opening it
   lib/file-name.ts    Makes a safe download name from what someone typed
   lib/pending-files.ts Hands a file to a tool, from the home page or another tool
@@ -172,7 +177,7 @@ export function MergePdf() {
 - `process` gets the files in the order shown and returns one `File`, whose name is the download name. Return a ZIP for several outputs.
 - In `process`, stop when `signal` aborts, report only real progress, and throw `ToolError` with a message written for the person. Other errors show a general message.
 - Leave out `Options` for a tool with no settings. Its panel then shows only the button. `defaultOptions` is still needed, such as `{}`.
-- `checkOptions` turns the button off and says why, such as an empty field. `describeResult` fills the band on the done screen, and its `note` says what the person should know about the result.
+- `checkOptions(options, files)` turns the button off and says why, such as an empty field. `describeResult` fills the band on the done screen, and its `note` says what the person should know about the result.
 - The done screen suggests next tools and passes them the finished file. `ToolPage` does this by itself. `nextSlugs` in `lib/tools.ts` sets which tools and their order. Live tools come first, and planned ones show "Not ready yet".
 - Results over 20 MB move to IndexedDB (`lib/disk-files.ts`) and are deleted when the tab closes. Don't store files anywhere else.
 - A tool that sends files anywhere must set `serverNotice`: what is sent, where, and when it is deleted. Otherwise the page says "Your files stay on your device".
@@ -227,10 +232,12 @@ export function MergePdf() {
 - Keep the work itself in a file with no browser code, such as `features/merge-pdf/merge.ts`, so Vitest can test it.
 - Every tool that takes PDFs uses `readPdf` as its `readFile`. It turns away files with a password (even one that only blocks editing) and damaged files, and reads one file at a time.
 - Every tool that takes images uses `readImage` as its `readFile`. Never put a full-size picture in an `<img>`: twenty 12 MP photos take over 600 MB.
+- An image tool works on every picture with `editPictures` in its worker, from `lib/image/picture.ts`, and keeps the kind of file. `features/rotate-image/` is the smallest example.
+- PDF.js starts a worker of its own, so draw pages with it from the page, as in `features/pdf-to-jpg/`.
 - Return file contents from a worker as a `Blob`, never as a buffer. Receiving a large buffer freezes the page.
 - Handle input files one at a time, and let each one go before the next. `PdfWriter` in `lib/pdf/` writes a PDF in pieces, so use it in place of pdf-lib's `save`.
 - PDF.js draws and reads, pdf-lib writes. Use PDF.js's legacy build, for older phones. PDF.js files are served from `/pdfjs/<version>/`, never from a CDN.
-- Don't use pdf-lib's `copyPages` or its error classes with `instanceof`. `copyPages` breaks links between pages, and `instanceof` never matches. `PageCopier` in `features/merge-pdf/` copies pages properly. Move it to `lib/pdf/` when a second tool needs it.
+- Don't use pdf-lib's `copyPages` or its error classes with `instanceof`. `copyPages` breaks links between pages, and `instanceof` never matches. `copyPages` in `lib/pdf/copy-pages.ts` does it properly, and `PageCopier` beside it if you need more.
 - Open PDFs in a worker with `readBytes` and `openPdf` from `lib/pdf/`. Make pictures with `OffscreenCanvas`, and pass the encoder in, so Vitest can test the rest without a browser. `features/compress-pdf/` is the example.
 - Test PDF tools on files from several programs in a real browser too. Programs wrap pictures and pages in filters that our own test files don't have.
 - In a merged file, attachments, accessibility tags and signatures' validity are lost.

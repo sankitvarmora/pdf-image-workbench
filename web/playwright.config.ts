@@ -27,6 +27,13 @@ export default defineConfig({
       testMatch: [
         'merge-pdf.spec.ts',
         'compress-pdf.spec.ts',
+        'split-pdf.spec.ts',
+        'pdf-to-jpg.spec.ts',
+        'jpg-to-pdf.spec.ts',
+        'rotate-image.spec.ts',
+        'resize-image.spec.ts',
+        'compress-image.spec.ts',
+        'add-watermark.spec.ts',
         'security.spec.ts',
         'accessibility.spec.ts',
       ],

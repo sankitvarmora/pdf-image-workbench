@@ -10,7 +10,7 @@ import {
 } from 'pdf-lib';
 import { asArray, asNumber, isName } from '@/lib/pdf/pdf-objects';
 import { maxPixels } from '@/src/config/limits';
-import { readJpeg } from './jpeg';
+import { readJpeg } from '@/lib/pdf/jpeg';
 import type { Size } from './picture-sizes';
 
 /** How much detail the pictures keep. */
