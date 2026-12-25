@@ -69,7 +69,10 @@ export function runDirectJob(
     const hear = (answer: Answer) => {
       switch (answer.status) {
         case 'ready':
-          upload(socket, files, (percent) => onProgress({ percent }))
+          // The server may answer, or refuse the file, before we notice that all of it was sent.
+          upload(socket, files, (percent) => {
+            if (!answered) onProgress({ percent });
+          })
             .then((sent) => {
               if (sent && !answered) waitForServer();
             })

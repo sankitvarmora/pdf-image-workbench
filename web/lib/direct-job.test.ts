@@ -82,6 +82,21 @@ it('sends the file in pieces and gets the result', async () => {
   expect(progress.at(-1)).toEqual({ percent: 100 });
 });
 
+it('says nothing more about the upload after the server refused the file', async () => {
+  answer = (message) => {
+    if (typeof message === 'string') return socket.say({ status: 'ready' });
+    socket.bufferedAmount = 0;
+    socket.say({ status: 'failed', detail: 'This file has a password.' });
+  };
+  const { progress, result } = run(undefined, 10);
+  // As on a real connection, the last piece is still on its way when we first look.
+  socket.bufferedAmount = 10;
+  await result;
+  const count = progress.length;
+  await new Promise((done) => setTimeout(done, 80));
+  expect(progress).toHaveLength(count);
+});
+
 it('shows what the server says about a file it refuses', async () => {
   answer = () => socket.say({ status: 'failed', detail: 'This file has a password.' });
   expect(await run().result).toMatchObject({

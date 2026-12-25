@@ -298,6 +298,7 @@ export function ToolPage<Options>({
     controllerRef.current = controller;
     const input = files.map((item) => item.file);
     let progress: ToolProgress = {};
+    let ended = false;
     const run = countRun(tool, input);
 
     setProblem(undefined);
@@ -307,11 +308,13 @@ export function ToolPage<Options>({
       const output = await process(input, options, {
         signal,
         onProgress(change) {
-          if (signal.aborted) return;
+          // Late news about work that has ended would bring its progress bar back.
+          if (signal.aborted || ended) return;
           progress = { ...progress, ...change };
           setJob({ status: 'processing', progress });
         },
       });
+      ended = true;
       if (signal.aborted) return run.canceled();
       setJob({
         status: 'done',
@@ -324,6 +327,7 @@ export function ToolPage<Options>({
       run.finished();
       void keepOutput(output);
     } catch (error) {
+      ended = true;
       if (signal.aborted) return run.canceled();
       run.failed(error instanceof ToolError);
       setJob({
