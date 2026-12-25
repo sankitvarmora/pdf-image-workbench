@@ -4,3 +4,5 @@ package-lock.json
 next-env.d.ts
 AGENTS.md
 public/pdfjs/
+test-results/
+playwright-report/

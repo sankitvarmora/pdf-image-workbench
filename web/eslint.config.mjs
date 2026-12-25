@@ -8,4 +8,5 @@ export default defineConfig([
   ...nextTs,
   prettier,
   globalIgnores(['.next/**', 'out/**', 'build/**', 'public/pdfjs/**', 'next-env.d.ts']),
+  globalIgnores(['test-results/**', 'playwright-report/**']),
 ]);

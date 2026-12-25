@@ -1,0 +1,38 @@
+import { defineConfig, devices } from '@playwright/test';
+
+const isCI = Boolean(process.env.CI);
+
+/** Runs every tool in a real browser, against the production build. See e2e/README.md. */
+export default defineConfig({
+  testDir: 'e2e',
+  outputDir: 'test-results',
+  forbidOnly: isCI,
+  retries: isCI ? 1 : 0,
+  fullyParallel: true,
+  // The API takes 3 jobs at a time from one address.
+  workers: 2,
+  timeout: 60_000,
+  expect: { timeout: 10_000 },
+  reporter: isCI ? [['github'], ['list'], ['html', { open: 'never' }]] : 'list',
+  use: {
+    ...devices['Desktop Chrome'],
+    baseURL: 'http://localhost:3000',
+    trace: 'on-first-retry',
+    screenshot: 'only-on-failure',
+    launchOptions: { executablePath: process.env.CHROME_PATH },
+  },
+  projects: [
+    { name: 'browser', testMatch: ['merge-pdf.spec.ts', 'compress-pdf.spec.ts'] },
+    // These need the API and its engines too.
+    {
+      name: 'server',
+      testMatch: ['office-to-pdf.spec.ts', 'pdf-to-word.spec.ts', 'ocr-pdf.spec.ts'],
+      timeout: 180_000,
+    },
+  ],
+  webServer: {
+    command: 'npm start',
+    url: 'http://localhost:3000',
+    reuseExistingServer: !isCI,
+  },
+});

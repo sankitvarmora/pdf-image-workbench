@@ -19,6 +19,10 @@ pnpm-debug.log*
 # Copied from pdfjs-dist by web/scripts/copy-pdfjs.mjs
 /web/public/pdfjs/
 
+# Playwright
+/web/test-results/
+/web/playwright-report/
+
 # Go
 bin/
 /api/api

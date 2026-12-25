@@ -640,9 +640,10 @@ Vercel's own CDN follows these headers without any setup. To take the large file
 - **Real-user monitoring:** Core Web Vitals by device class; per-tool success rate, duration and engine fallback rate (no file data).
 - **Server:** request latency, queue depth, job duration per tool, object-age alert (> 2 h), LibreOffice crash rate.
 - **Status page and alerts:** §11.1.
-- **Golden-file tests:** each engine runs against `tests/fixtures/golden` (encrypted, broken, scanned, Devanagari, 500-page, huge-image PDFs) in CI with Playwright (real Chromium/WebKit).
+- **CI:** `.github/workflows/ci.yml` checks formatting, lint, types and tests of the site and the API on every push, and runs every tool in Chromium against the real engines.
+- **Browser tests:** `web/e2e` puts the files in `test-files/` (normal, large, corrupted, with a password, scanned) through each live tool, and opens the result. Not covered yet: Safari's engine (WebKit) and phones.
 - **Performance budgets in CI:** initial JS ≤ 200 KB gzip per tool page; Lighthouse CI for LCP/CLS on a throttled mobile profile.
-- **Privacy test:** no non-asset network calls during local processing (§4.5).
+- **Privacy test:** the browser tests fail if Merge or Compress sends anything (§4.5).
 
 ### 11.1 Status page and alerts
 

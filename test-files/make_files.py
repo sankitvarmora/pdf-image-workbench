@@ -1,0 +1,143 @@
+"""Makes the sample files in this folder again. You need this only to change them.
+
+Needs LibreOffice, and the packages in requirements.txt:
+
+    pip install -r requirements.txt
+    python make_files.py
+
+The words in the files are checked by the tests in web/e2e/, so change both together.
+"""
+
+import io
+import subprocess
+import tempfile
+from pathlib import Path
+
+import msoffcrypto
+import pikepdf
+from docx import Document
+from docx.shared import Cm
+from openpyxl import Workbook
+from PIL import Image
+from pptx import Presentation
+from pptx.util import Cm as SlideCm
+
+HERE = Path(__file__).parent
+ROOT = HERE.parent
+PHOTO = Image.open(ROOT / "web/public/samples/sample-photo.jpg").convert("RGB")
+# One page in English and Hindi, as a picture without text.
+SCAN = ROOT / "api/internal/tools/testdata/scan.pdf"
+PASSWORD = "test1234"
+CITIES = ["Jaipur", "Pune", "Kochi", "Indore", "Surat"]
+
+
+def photo(number=0, width=1200):
+    """A different picture for each number, so programs can't store it only once."""
+    size = (width, width * PHOTO.height // PHOTO.width)
+    shift = number * 7
+    box = (shift, shift, PHOTO.width - 200 + shift % 200, PHOTO.height - 200 + shift % 200)
+    out = io.BytesIO()
+    PHOTO.crop(box).resize(size).rotate(number * 90 % 360).save(out, "JPEG", quality=88)
+    out.seek(0)
+    return out
+
+
+def word(pages):
+    document = Document()
+    for page in range(1, pages + 1):
+        if page > 1:
+            document.add_page_break()
+        document.add_heading(f"Section {page} of {pages}", 1)
+        document.add_paragraph("This sample was made for the tests of Papertuck.")
+        if page == 1:
+            document.add_paragraph("यह एक नमूना फ़ाइल है।")
+            table = document.add_table(rows=0, cols=2)
+            for row, city in enumerate(CITIES, 1):
+                cells = table.add_row().cells
+                cells[0].text, cells[1].text = city, str(row * 100)
+        # Every third page, to keep the large file small enough for Git.
+        if page % 3 == 2:
+            document.add_picture(photo(page), width=Cm(12))
+    return document
+
+
+def excel(rows):
+    book = Workbook()
+    sheet = book.active
+    sheet.title = "Sales"
+    sheet.append(["Order", "City", "Pieces", "Price", "Total"])
+    for row in range(2, rows + 2):
+        sheet.append([f"Order {row - 1}", CITIES[row % 5], row % 9 + 1, 25, f"=C{row}*D{row}"])
+    sheet.append(["Sum of all orders", None, None, None, f"=SUM(E2:E{rows + 1})"])
+    return book
+
+
+def power_point(slides):
+    show = Presentation()
+    for number in range(1, slides + 1):
+        slide = show.slides.add_slide(show.slide_layouts[5])
+        slide.shapes.title.text = f"Slide {number} of {slides}"
+        slide.shapes.add_picture(photo(number, 900), SlideCm(4), SlideCm(5), width=SlideCm(14))
+    return show
+
+
+def convert(source, to, target):
+    """Saves a file in another format, with LibreOffice."""
+    with tempfile.TemporaryDirectory() as folder:
+        subprocess.run(
+            ["soffice", "--headless", f"-env:UserInstallation=file://{folder}/profile",
+             "--convert-to", to, "--outdir", folder, source],
+            check=True, stdout=subprocess.DEVNULL,
+        )
+        extension = to.split(":")[0]
+        target.write_bytes(Path(folder, f"{source.stem}.{extension}").read_bytes())
+
+
+def corrupt(source, target):
+    """Like a download that stopped halfway."""
+    content = source.read_bytes()
+    target.write_bytes(content[: len(content) // 2])
+
+
+def office():
+    kinds = [
+        ("word", "docx", "doc", word, 2, 90),
+        ("excel", "xlsx", "xls", excel, 20, 4000),
+        ("powerpoint", "pptx", "ppt", power_point, 2, 50),
+    ]
+    for name, new, old, make, few, many in kinds:
+        folder = HERE / name
+        folder.mkdir(exist_ok=True)
+        normal = folder / f"normal.{new}"
+        make(few).save(normal)
+        make(many).save(folder / f"large.{new}")
+        convert(normal, old, folder / f"normal-old.{old}")
+        corrupt(normal, folder / f"corrupted.{new}")
+        with normal.open("rb") as source, (folder / f"password.{new}").open("wb") as target:
+            msoffcrypto.OfficeFile(source).encrypt(PASSWORD, target)
+
+
+def pdf():
+    folder = HERE / "pdf"
+    folder.mkdir(exist_ok=True)
+    normal = folder / "normal.pdf"
+    # With bookmarks, from the headings.
+    export = 'pdf:writer_pdf_Export:{"ExportBookmarks":{"type":"boolean","value":"true"}}'
+    convert(HERE / "word/normal.docx", export, normal)
+    convert(HERE / "word/large.docx", export, folder / "large.pdf")
+    corrupt(normal, folder / "corrupted.pdf")
+    with pikepdf.open(normal) as document:
+        document.save(folder / "password.pdf",
+                      encryption=pikepdf.Encryption(user=PASSWORD, owner=PASSWORD))
+        # Opens without a password, but asks for one before changes.
+        document.save(folder / "password-to-edit.pdf",
+                      encryption=pikepdf.Encryption(user="", owner=PASSWORD))
+    for name, pages in [("scan", 1), ("scan-large", 12)]:
+        with pikepdf.open(SCAN) as source, pikepdf.new() as target:
+            for _ in range(pages):
+                target.pages.append(source.pages[0])
+            target.save(folder / f"{name}.pdf")
+
+
+office()
+pdf()

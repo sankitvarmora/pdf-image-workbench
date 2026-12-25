@@ -1,0 +1,6 @@
+msoffcrypto-tool
+openpyxl
+pikepdf
+pillow
+python-docx
+python-pptx

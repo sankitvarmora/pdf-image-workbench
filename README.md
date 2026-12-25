@@ -10,6 +10,7 @@ A privacy-first website of PDF and image tools: merge, compress, convert, resize
 
 - `web/`: Next.js site
 - `api/`: Go service for work a browser can't do well. See [api/README.md](api/README.md)
+- `test-files/`: sample files for the tests
 - `docs/`: product, architecture and design docs
 
 See [CLAUDE.md](CLAUDE.md) for setup commands and coding rules.

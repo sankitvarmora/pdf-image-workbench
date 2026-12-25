@@ -43,6 +43,8 @@ api/                  Go service
   internal/alert/     Telegram messages when a day or month gets costly
   internal/botcheck/  Bot check hook, and Cloudflare Turnstile
   docker-compose.yml  API, worker, Valkey, storage and ClamAV for local use
+.github/workflows/    CI: every check, on every push
+test-files/           Samples for the browser tests, made by make_files.py
 analytics/            Umami, which counts how tools are used, for local use and hosting
 docs/                 PRD, architecture, design system, design images
 web/
@@ -60,6 +62,7 @@ web/
   content/blog/       Text of the guides, in MDX. mdx-components.tsx styles it
   components/home/    Home page sections
   components/tool-page/ ToolPage template, and ToolSeo for the how-to and FAQ
+  e2e/                Browser tests of every live tool, with Playwright
   features/<tool>/    One folder per tool. `merge-pdf` is the example to follow
   lib/                Helpers with no UI
   lib/tools.ts        The tools registry
@@ -113,7 +116,7 @@ web/
 ### Tools and shared components
 
 - `lib/tools.ts` is the only list of tools. The navbar, phone menu, footer, home grid, all-tools page and `[slug]` route all read from it. Never list tools anywhere else.
-- To ship a tool: add `app/(en)/<slug>/page.tsx`, add its search title and description, how-to and FAQ to `lib/tool-content.ts` (the page exports `metadata = toolMetadata(slug)`), and change its `status` from `planned` to `live`. Then do its Hindi page (see "Search engines and languages") and run `npm run og-images`. For a site page, add its route and take it out of `sitePages` in `lib/site.ts`.
+- To ship a tool: add `app/(en)/<slug>/page.tsx`, add its search title and description, how-to and FAQ to `lib/tool-content.ts` (the page exports `metadata = toolMetadata(slug)`), and change its `status` from `planned` to `live`. Then do its Hindi page (see "Search engines and languages"), run `npm run og-images`, and write its browser test (see `web/e2e/README.md`). For a site page, add its route and take it out of `sitePages` in `lib/site.ts`.
 - Each tool's `accepts` in `lib/tools.ts` decides which files the home page suggests it for. `popularSlugs` there sets the Popular tools row.
 - The home page has placeholders in [BRACKETS] in `lib/home-content.ts`. Replace them with real content before launch, never with made-up quotes or answers.
 - Next.js keeps pages you left in the document, hidden. When you search the document for an element, check `checkVisibility()`, and don't let `:has()` match a hidden page.
@@ -248,6 +251,7 @@ In `/web`:
 | `npm run lint` | ESLint, warnings fail |
 | `npm run typecheck` | TypeScript only |
 | `npm test` | Vitest |
+| `npm run e2e` | Browser tests, after `npm run build` and with the API running. `-- --project browser` needs no API |
 | `npm run build` | Production build |
 | `npm start` | Serve the production build |
 | `npx shadcn@latest add <name>` | Add a shadcn/ui component, then restyle it |
