@@ -28,6 +28,10 @@ Each test uses a tool as a person does: add a file from [test-files](../../test-
 
 The API allows 60 jobs in 10 minutes, and one run needs about 20. So after three runs in a row, wait, or start it with `RATE_LIMIT_JOBS=1000`.
 
+## Accessibility
+
+`accessibility.spec.ts` checks every page with [axe](https://github.com/dequelabs/axe-core), on a phone and a wide screen, in light and dark. It also finds sideways scrolling and controls under 44px, and uses the site by keyboard. It can't hear what a screen reader says, so try big changes with one too, such as NVDA, VoiceOver or TalkBack.
+
 ## Add a tool
 
 Write `<slug>.spec.ts`, with the helpers in `tool.ts` and `read-result.ts`, and add it to a project in `playwright.config.ts`. `merge-pdf.spec.ts` is the example. Test a normal file, each option, a large file, and files that it must refuse. For a tool in the browser, use `watchForUploads`, which fails if anything is sent. A Vitest test fails if a live tool has no browser test.

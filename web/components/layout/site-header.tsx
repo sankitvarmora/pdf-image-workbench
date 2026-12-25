@@ -14,7 +14,7 @@ export function SiteHeader({ language }: { language: Language }) {
   return (
     <header className="relative z-30 border-b border-line bg-surface">
       <div className="mx-auto flex h-17 max-w-page items-center px-5 md:px-8 lg:h-19 lg:px-16">
-        <Link href="/" aria-label={t('Papertuck home')}>
+        <Link href="/" aria-label={t('Papertuck home')} className="flex min-h-touch items-center">
           <Logo />
         </Link>
         <nav aria-label={t('Main')} className="ml-4 hidden items-center lg:flex">

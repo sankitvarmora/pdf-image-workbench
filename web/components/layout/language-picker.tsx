@@ -23,7 +23,7 @@ export function LanguagePicker() {
         onChange={(event) => {
           if (tool) location.assign(toolHref(tool, event.target.value === 'hi' ? 'hi' : 'en'));
         }}
-        className="h-11 cursor-pointer appearance-none rounded-sm border border-footer-muted bg-footer pr-11 pl-11 font-semibold outline-on-footer hover:border-on-footer"
+        className="h-11 cursor-pointer appearance-none rounded-sm border border-control bg-footer pr-11 pl-11 font-semibold outline-on-footer hover:border-on-footer"
       >
         {(tool || language === 'en') && (
           <option value="en" lang="en">

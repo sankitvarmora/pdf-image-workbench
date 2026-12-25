@@ -6,7 +6,7 @@ export function Hero() {
   return (
     <section className="bg-primary text-on-primary">
       {/* One column until 1280px, because the headline doesn't fit beside the drop zone. */}
-      <div className="mx-auto grid max-w-page gap-8 px-5 pt-8 pb-10 md:px-8 md:py-14 lg:px-16 xl:grid-cols-[5fr_6fr] xl:grid-rows-[1fr_auto_auto_1fr] xl:gap-x-14 xl:gap-y-0 xl:pb-16">
+      <div className="mx-auto grid max-w-page gap-7 px-5 pt-8 pb-10 md:gap-8 md:px-8 md:py-14 lg:px-16 xl:grid-cols-[5fr_6fr] xl:grid-rows-[1fr_auto_auto_1fr] xl:gap-x-14 xl:gap-y-0 xl:pb-16">
         <div className="xl:row-start-2">
           {/* text-h1, not text-display: the design's size, and 72px doesn't fit the column. */}
           <h1 className="text-h2 md:text-h1 md:leading-15.25">

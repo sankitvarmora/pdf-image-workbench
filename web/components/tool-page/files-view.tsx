@@ -71,7 +71,7 @@ export function FilesView({
       }}
     >
       <div>
-        <div className="mb-5 flex items-center justify-between gap-2">
+        <div className="mb-4 flex items-center justify-between gap-2 md:mb-6">
           <div className="min-w-0">
             <h2 ref={headingRef} tabIndex={-1} className="text-h4 outline-none sm:text-h3">
               {t(countFiles(files.length))}
@@ -87,7 +87,7 @@ export function FilesView({
               </Button>
             )}
             {canAdd && (
-              <Button variant="secondary" onClick={openPicker} className="md:hidden">
+              <Button variant="secondary" onClick={openPicker} className="px-3.5 md:hidden">
                 <Plus aria-hidden="true" />
                 <span aria-hidden="true">{t('Add')}</span>
                 <span className="sr-only">{t(`Add more ${fileNoun}`)}</span>

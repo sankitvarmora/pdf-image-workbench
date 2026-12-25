@@ -43,9 +43,9 @@ export function PrivacySection() {
   return (
     <Section id="privacy" title="You always know where your files go" className="bg-sunken">
       <div className="mt-8 grid gap-4 md:grid-cols-[1fr_13rem] md:gap-6 lg:mt-12 lg:grid-cols-[1fr_23.875rem]">
-        <div className="rounded-md border-2 border-ink bg-surface p-5 md:p-8">
+        <div className="flex flex-col rounded-md border-2 border-ink bg-surface p-5 md:p-8">
           <h3 className="text-h4">Your device</h3>
-          <div className="mt-4 flex flex-col gap-3 md:mt-7 md:flex-row md:items-center md:justify-evenly">
+          <div className="mt-4 flex flex-col gap-3 md:mt-7 md:flex-1 md:flex-row md:items-center md:justify-evenly">
             {journey.map((step, index) => (
               <Fragment key={step.label}>
                 {index > 0 && (

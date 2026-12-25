@@ -20,7 +20,7 @@ export default function ToolsPage() {
       <p className="mt-3 mb-8 text-body-lg text-ink-muted">
         {tools.length} tools for PDFs and images.
       </p>
-      <Suspense fallback={<ToolsBrowser search />}>
+      <Suspense fallback={<ToolsBrowser search groupHeading="h2" />}>
         <ToolsFromUrl />
       </Suspense>
     </div>

@@ -63,7 +63,7 @@ web/
   content/blog/       Text of the guides, in MDX. mdx-components.tsx styles it
   components/home/    Home page sections
   components/tool-page/ ToolPage template, and ToolSeo for the how-to and FAQ
-  e2e/                Browser tests of every live tool, with Playwright
+  e2e/                Browser tests of every live tool, and accessibility.spec.ts for all pages
   features/<tool>/    One folder per tool. `merge-pdf` is the example to follow
   lib/                Helpers with no UI
   lib/tools.ts        The tools registry
@@ -123,6 +123,7 @@ web/
 - Each tool's `accepts` in `lib/tools.ts` decides which files the home page suggests it for. `popularSlugs` there sets the Popular tools row.
 - The home page has placeholders in [BRACKETS] in `lib/home-content.ts`. Replace them with real content before launch, never with made-up quotes or answers.
 - Next.js keeps pages you left in the document, hidden. When you search the document for an element, check `checkVisibility()`, and don't let `:has()` match a hidden page.
+- `e2e/accessibility.spec.ts` checks every page with axe at 375px and 1440px, in light and dark: names, contrast, sideways scrolling and 44px targets. It also uses the site by keyboard. Live tools are in it by themselves. Add other new pages to its list.
 - Category colors come from `lib/category-classes.ts`, because Tailwind can't find names built from pieces.
 - Build every tool page with `ToolPage` (below). Don't rebuild its states from `FileDropzone`, `ProgressState` and the rest.
 - When you add or change a component, show every state in `app/(en)/dev/components/gallery.tsx` and check light, dark and 320px wide.

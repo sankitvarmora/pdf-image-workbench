@@ -23,7 +23,7 @@ export function ToolSeo({ tool, language = 'en' }: { tool: Tool; language?: Lang
           <h2 id="how-to" className="text-h3 md:text-h2">
             {howTo.title}
           </h2>
-          <ol className="mt-8 grid gap-8 sm:grid-cols-2 lg:mt-12 lg:grid-cols-4">
+          <ol className="mt-8 grid gap-8 sm:grid-cols-2 lg:mt-10 lg:grid-cols-4">
             {howTo.steps.map((step, index) => (
               <li key={step.title} className="border-t-2 border-ink pt-5">
                 <span
@@ -32,8 +32,8 @@ export function ToolSeo({ tool, language = 'en' }: { tool: Tool; language?: Lang
                 >
                   {index + 1}
                 </span>
-                <h3 className="mt-4 text-h4">{step.title}</h3>
-                <p className="mt-1 text-body text-ink-muted">{step.text}</p>
+                <h3 className="mt-3 text-h4">{step.title}</h3>
+                <p className="mt-1.5 text-body text-ink-muted">{step.text}</p>
               </li>
             ))}
           </ol>

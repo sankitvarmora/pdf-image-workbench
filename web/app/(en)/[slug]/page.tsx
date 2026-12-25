@@ -23,7 +23,7 @@ function findPage(slug: string) {
 
 export async function generateMetadata({ params }: PageProps<'/[slug]'>): Promise<Metadata> {
   const page = findPage((await params).slug);
-  return { title: page?.name, robots: { index: false } };
+  return { title: page?.name ?? 'Page not found', robots: { index: false } };
 }
 
 export default async function NotReadyPage({ params }: PageProps<'/[slug]'>) {

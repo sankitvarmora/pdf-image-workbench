@@ -54,6 +54,7 @@ export function ToolSearch() {
     <Form
       action="/tools"
       role="search"
+      aria-label="Search the tools"
       className="relative"
       onSubmit={() => setOpen(false)}
       onBlur={(event) => {

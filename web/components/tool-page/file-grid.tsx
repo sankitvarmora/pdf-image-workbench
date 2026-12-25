@@ -87,6 +87,8 @@ function SortableGrid({
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
+  // The first "over" event is the file on its own place. It would cut off "Picked up".
+  const hasMoved = useRef(false);
   const activeIndex = files.findIndex((item) => item.id === activeId);
   const active = files[activeIndex];
 
@@ -94,9 +96,15 @@ function SortableGrid({
   const placeOf = (key: UniqueIdentifier) =>
     `${files.findIndex((item) => item.id === key) + 1} of ${files.length}`;
   const announcements: Announcements = {
-    onDragStart: ({ active }) => t(`Picked up ${nameOf(active.id)}, place ${placeOf(active.id)}.`),
-    onDragOver: ({ active, over }) =>
-      over ? t(`${nameOf(active.id)} moved to place ${placeOf(over.id)}.`) : undefined,
+    onDragStart: ({ active }) => {
+      hasMoved.current = false;
+      return t(`Picked up ${nameOf(active.id)}, place ${placeOf(active.id)}.`);
+    },
+    onDragOver: ({ active, over }) => {
+      if (!over || (over.id === active.id && !hasMoved.current)) return undefined;
+      hasMoved.current = true;
+      return t(`${nameOf(active.id)} moved to place ${placeOf(over.id)}.`);
+    },
     onDragEnd: ({ active, over }) =>
       t(`${nameOf(active.id)} dropped at place ${placeOf((over ?? active).id)}.`),
     onDragCancel: ({ active }) =>
@@ -233,7 +241,7 @@ function PreviewImage({ blob }: { blob: Blob }) {
       ref={ref}
       alt=""
       draggable={false}
-      className="max-h-full max-w-full border border-line object-contain"
+      className="max-h-full max-w-full border border-disabled-line object-contain"
     />
   );
 }

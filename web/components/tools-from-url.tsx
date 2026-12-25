@@ -13,6 +13,7 @@ export function ToolsFromUrl() {
       // Start over when a link or the navbar search changes the URL.
       key={params.toString()}
       search
+      groupHeading="h2"
       initialQuery={params.get('q') ?? ''}
       initialCategory={isCategoryId(category) ? category : 'all'}
     />

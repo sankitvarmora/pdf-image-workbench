@@ -206,6 +206,7 @@ export function FileDropzone({
           icon={<FileUp className="text-primary" />}
           title={t(title)}
           help={t(help)}
+          muted
           large={large}
         />
         <Button size="lg" className="group-hover:bg-primary-hover">
@@ -270,12 +271,15 @@ function DropzoneMessage({
   icon,
   title,
   help,
+  muted = false,
   large = false,
 }: {
   titleId: string;
   icon: ReactNode;
   title: string;
   help?: string;
+  /** Quiet help text, for the empty state. A problem or a reason stays in `ink`. */
+  muted?: boolean;
   large?: boolean;
 }) {
   return (
@@ -290,7 +294,13 @@ function DropzoneMessage({
         {title}
       </h2>
       {help && (
-        <p className={cn('mt-2 wrap-anywhere', large && 'text-ink-muted md:text-body-lg')}>
+        <p
+          className={cn(
+            'mt-2 wrap-anywhere',
+            muted && 'text-ink-muted',
+            large && 'md:text-body-lg',
+          )}
+        >
           {help}
         </p>
       )}

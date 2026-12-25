@@ -33,12 +33,15 @@ export function ToolsBrowser({
   initialQuery = '',
   initialCategory = 'all',
   phoneCategory = initialCategory,
+  groupHeading = 'h3',
 }: {
   search?: boolean;
   initialQuery?: string;
   initialCategory?: TabId;
   /** The tab open at first on phones, where the full list is long. */
   phoneCategory?: TabId;
+  /** The level under the page's own heading for this list. */
+  groupHeading?: 'h2' | 'h3';
 }) {
   const id = useId();
   const [query, setQuery] = useState(initialQuery);
@@ -134,7 +137,7 @@ export function ToolsBrowser({
         className="mt-8 space-y-8 sm:space-y-12"
       >
         {groups.map((group) => (
-          <CategoryGroup key={group.category.id} {...group} />
+          <CategoryGroup key={group.category.id} heading={groupHeading} {...group} />
         ))}
         {groups.length === 0 && (
           <p className="text-body-lg text-ink-muted">
@@ -146,7 +149,15 @@ export function ToolsBrowser({
   );
 }
 
-function CategoryGroup({ category, tools }: { category: Category; tools: readonly Tool[] }) {
+function CategoryGroup({
+  category,
+  tools,
+  heading: Heading,
+}: {
+  category: Category;
+  tools: readonly Tool[];
+  heading: 'h2' | 'h3';
+}) {
   const Icon = category.icon;
   return (
     <section
@@ -161,8 +172,8 @@ function CategoryGroup({ category, tools }: { category: Category; tools: readonl
       >
         <Icon aria-hidden="true" className="size-6 max-sm:order-last sm:size-11" />
         <div>
-          <h3 className="text-h4 sm:text-h2">{category.name}</h3>
-          <p className="text-label max-sm:hidden">{category.description}</p>
+          <Heading className="text-h4 sm:text-h2">{category.name}</Heading>
+          <p className="mt-1 max-sm:hidden">{category.description}</p>
         </div>
       </div>
       <ul className="contents">

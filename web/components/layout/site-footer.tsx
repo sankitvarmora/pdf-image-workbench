@@ -29,7 +29,7 @@ export function SiteFooter({ language }: { language: Language }) {
       <div className="mx-auto max-w-page px-5 pt-12 pb-8 md:px-8 lg:px-16 lg:pt-16">
         <nav
           aria-label={t('Footer')}
-          className="grid grid-cols-2 gap-x-5 gap-y-10 lg:grid-cols-[1.7fr_repeat(5,1fr)]"
+          className="grid grid-cols-2 gap-x-5 gap-y-10 lg:grid-cols-[1.8fr_repeat(5,1fr)] lg:gap-x-6"
         >
           <div className="max-lg:col-span-2">
             <Logo onFooter />
@@ -91,7 +91,7 @@ function FooterColumn({
   return (
     <div className={className}>
       <h2 className="text-body">{title}</h2>
-      <ul className="mt-2">
+      <ul className="mt-1.5">
         {links.map((link) => (
           <li key={link.href}>
             <Link

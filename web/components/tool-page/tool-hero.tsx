@@ -43,7 +43,7 @@ export function ToolHero({ tool, serverNotice }: { tool: Tool; serverNotice?: st
         )}
         <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3">
           <div className="flex min-w-0 items-center gap-3.5 md:gap-7">
-            <tool.icon aria-hidden="true" className="size-6 md:size-15" />
+            <tool.icon aria-hidden="true" className="size-7 md:size-16" />
             <div className="min-w-0">
               <h1 className="text-title md:text-h1">{t(tool.name)}</h1>
               <p className="mt-1 text-body-lg max-md:hidden">{t(toolIntro(tool))}</p>
@@ -56,7 +56,7 @@ export function ToolHero({ tool, serverNotice }: { tool: Tool; serverNotice?: st
             </p>
           ) : (
             <p className="flex items-center gap-3 font-semibold max-md:hidden">
-              <MonitorCheck aria-hidden="true" className="size-6.5" />
+              <MonitorCheck aria-hidden="true" className="size-7" />
               {t('Your files stay on your device')}
             </p>
           )}

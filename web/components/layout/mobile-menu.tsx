@@ -53,7 +53,12 @@ export function MobileMenu() {
         className="m-0 h-dvh max-h-none w-full max-w-none flex-col bg-surface text-ink open:flex"
       >
         <div className="flex h-17 flex-none items-center justify-between border-b border-line px-5">
-          <Link href="/" onClick={close} aria-label={t('Papertuck home')}>
+          <Link
+            href="/"
+            onClick={close}
+            aria-label={t('Papertuck home')}
+            className="flex min-h-touch items-center"
+          >
             <Logo />
           </Link>
           <div className="-mr-2.5 flex items-center gap-1">

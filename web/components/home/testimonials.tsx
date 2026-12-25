@@ -7,7 +7,7 @@ export function Testimonials() {
       {/* Scrolls sideways below 1024px, out to the screen edges. Focusable for arrow keys. */}
       <div
         role="region"
-        aria-labelledby="testimonials"
+        aria-label="Quotes"
         tabIndex={0}
         className="-mx-5 mt-6 overflow-x-auto px-5 -outline-offset-3 max-lg:snap-x max-lg:scroll-px-5 md:-mx-8 md:px-8 md:max-lg:scroll-px-8 lg:mx-0 lg:mt-8 lg:overflow-visible lg:px-0"
       >

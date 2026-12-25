@@ -577,7 +577,7 @@ Descriptions stay under about 34 characters so they fit on one line. State messa
 
 ### File drop zone
 
-At least 320px tall, 36px padding, 2px border, `rounded-lg`, content aligned left. 52px icon, title in `text-h3`, one line of help, then a button.
+At least 320px tall, 36px padding, 2px border, `rounded-lg`, content aligned left. 52px icon, title in `text-h3`, one line of help in `ink-muted` (`ink` in the error state), then a button.
 
 | State | Fill and border | Content |
 |---|---|---|
@@ -596,7 +596,7 @@ At least 320px tall, 36px padding, 2px border, `rounded-lg`, content aligned lef
 
 ### File thumbnail
 
-`surface` card, 1px `line` border, `rounded-md`. Top row: drag handle (`grip-vertical`) on the left and remove (`x`) on the right, both 44px. Then a 150px preview, a divider, the name in `text-label` at 600, and details in `text-small`.
+`surface` card, 1px `line` border, `rounded-md`. Top row: drag handle (`grip-vertical`) on the left and remove (`x`) on the right, both 44px. Then a 150px preview with a 1px `disabled-line` outline, a divider, the name in `text-label` at 600, and details in `text-small`.
 
 | State | Rule |
 |---|---|
@@ -630,6 +630,8 @@ One `surface` card, 28px padding, `rounded-md`, that changes in place. Header: 5
 - Steps: done is a `success` check, current is a spinner at 600 weight, next is a `minus` in `ink-muted`.
 - The result band is `marker` with `on-marker` text: the main result in `.heading text-h2` on the left, before and after on the right. Leave it out when there is no meaningful result to show. Below it, one sentence in `text-body` if the result needs explaining, such as a size that couldn't be reached.
 - Move focus to the title on success and on error.
+
+**Options panel:** the settings beside the files, with 28px padding, a `text-title` title and the main button last. Below 1024px it is a bar at the bottom of the screen that opens upwards.
 
 **Next tools:** under the card from success on. A `text-h4` title, "Do more with this PDF", then up to 4 small tool rows, in 2 columns from 640px. Each row is 60px tall with a 44px category tile and the name at 600. Picking one opens that tool with the finished file already added. A tool that isn't built has a `disabled` fill, no link and "Not ready yet". Show nothing when the file is over the size limit or no tool opens it.
 

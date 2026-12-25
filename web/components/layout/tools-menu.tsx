@@ -108,7 +108,13 @@ export function ToolsMenu() {
           ))}
         </div>
         <div className="flex items-center justify-between gap-6 border-t border-line bg-sunken px-5 py-4">
-          <Form action="/tools" role="search" onSubmit={close} className="w-full max-w-md">
+          <Form
+            action="/tools"
+            role="search"
+            aria-label={t('Find a tool')}
+            onSubmit={close}
+            className="w-full max-w-md"
+          >
             <label className="flex h-12 items-center gap-3 rounded-sm border border-control bg-surface px-3.5 inset-ring inset-ring-transparent focus-within:border-primary focus-within:inset-ring-primary hover:border-ink">
               <Search aria-hidden="true" className="size-5 text-primary" />
               <span className="sr-only">{t('Find a tool')}</span>

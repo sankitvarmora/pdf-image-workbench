@@ -24,7 +24,12 @@ export default defineConfig({
   projects: [
     {
       name: 'browser',
-      testMatch: ['merge-pdf.spec.ts', 'compress-pdf.spec.ts', 'security.spec.ts'],
+      testMatch: [
+        'merge-pdf.spec.ts',
+        'compress-pdf.spec.ts',
+        'security.spec.ts',
+        'accessibility.spec.ts',
+      ],
     },
     // These need the API and its engines too.
     {

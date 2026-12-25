@@ -38,7 +38,7 @@ export default function Home() {
       <PrivacySection />
       <HowItWorks />
       <Testimonials />
-      <Faq title="Questions, answered" items={homeFaq} large />
+      <Faq title="Questions, answered" items={homeFaq} />
       <JsonLd data={{ '@type': 'WebSite', name: siteName, url: siteUrl, description }} />
     </>
   );

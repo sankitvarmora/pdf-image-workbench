@@ -37,7 +37,7 @@ export function OptionsPanel({
     >
       {children ? (
         <>
-          <h2 id={`${id}-title`} className="text-h3 max-lg:sr-only">
+          <h2 id={`${id}-title`} className="text-title max-lg:sr-only">
             {t(title)}
           </h2>
           <button
@@ -69,7 +69,7 @@ export function OptionsPanel({
           {t(title)}
         </h2>
       )}
-      <div className={cn('max-lg:mt-2', children && 'lg:mt-6 lg:border-t lg:border-line lg:pt-6')}>
+      <div className={cn('max-lg:mt-1', children && 'lg:mt-6 lg:border-t lg:border-line lg:pt-6')}>
         {action}
         <p role="status" className="text-small text-ink-muted not-empty:mt-3">
           {t(note)}
