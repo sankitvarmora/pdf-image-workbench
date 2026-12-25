@@ -3,7 +3,6 @@ import {
   download,
   expect,
   expectFailure,
-  needApi,
   openWith,
   pick,
   sample,
@@ -11,15 +10,18 @@ import {
   test,
   testBadPdfs,
   testTooLarge,
+  watchForUploads,
 } from './tool';
 
 const slug = 'ocr-pdf';
 const button = 'OCR PDF';
 const scan = sample('pdf/scan.pdf');
 
-test.beforeAll(needApi);
+// Reading is slow, and the first time the browser loads the reader too.
+test.describe.configure({ timeout: 180_000 });
 
 test('makes a scan searchable, in English and Hindi', async ({ page }) => {
+  const expectNoUploads = watchForUploads(page);
   await openWith(page, slug, [scan]);
   await start(page, button);
   const result = await download(page, 90_000);
@@ -29,6 +31,7 @@ test('makes a scan searchable, in English and Hindi', async ({ page }) => {
   expect(pages[0]).toContain('Quarterly report');
   expect(pages[0]).toContain('भारत');
   expect(pictures).toBe(1);
+  expectNoUploads();
 });
 
 test('saves only the text, in one language', async ({ page }) => {

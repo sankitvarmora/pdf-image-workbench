@@ -4,3 +4,4 @@ pikepdf
 pillow
 python-docx
 python-pptx
+pillow-heif

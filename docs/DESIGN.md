@@ -753,7 +753,7 @@ Category icons: PDF `file-text`, Image `image`, Convert `arrow-right-left`, AI `
 - Show those lines only on tools that run fully in the browser.
 - If a tool sends a file to a server, say so before the file is chosen. State what is sent, where, and when it is deleted.
 - A page-wide claim, such as the footer line, must be true for every live tool. Some use our server, so the home page and footer say "You always know where your files go", never "Your files stay on your device" or "no uploads". Don't write "most tools" until it is true of the live ones.
-- A server tool shows "This tool uploads your file to our server. We delete it after 1 hour." in its header and again under its button. When the bot check is on, it adds "Cloudflare checks that the upload comes from a person."
+- A server tool shows "This tool uploads your file to our server. We delete it after 1 hour." in its header and again under its button. When the bot check is on, it adds "Cloudflare checks that the upload comes from a person." With the converter (`ARCHITECTURE.md` section 8.3) it says "We delete it as soon as your new file is ready."
 - A limit says what happened and what to do, never an error code: "We're still working on 3 jobs from your network. Please wait a few minutes for one to finish, then try again."
 - Do not add analytics, fonts or scripts that send file names or contents anywhere.
 
@@ -763,8 +763,8 @@ Ask before filling these in.
 
 | Item | Status |
 |---|---|
-| The list of 20 tools | Proposed, not confirmed |
-| Whether AI tools run in the browser or on a server | Undecided. It decides the privacy wording |
+| The list of 25 tools | All built, not confirmed |
+| Whether AI tools run in the browser or on a server | In the browser (December 2026). They show "Your files stay on your device" |
 | How running costs are funded, and whether the site shows ads | Undecided. This file says no ads (section 2) |
 | The name Papertuck | Domain and trademark not checked |
 | Framework | Not chosen |

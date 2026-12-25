@@ -176,7 +176,6 @@ export const tools: readonly Tool[] = [
     description: 'Make a scan easy to search',
     intro: 'Turn a scanned PDF into one you can search and copy from. Reads English and Hindi.',
     status: 'live',
-    onServer: true,
   },
   {
     name: 'Crop image',
@@ -309,7 +308,8 @@ export const tools: readonly Tool[] = [
     category: 'convert',
     accepts: ['heic'],
     description: 'Open iPhone photos anywhere',
-    status: 'planned',
+    intro: 'Turn iPhone photos into JPG or PNG pictures that open everywhere.',
+    status: 'live',
   },
   {
     name: 'HTML to PDF',
@@ -318,7 +318,9 @@ export const tools: readonly Tool[] = [
     category: 'convert',
     accepts: [],
     description: 'Save a web page as a PDF',
-    status: 'planned',
+    intro: 'Turn a web page that you saved as a file into a PDF.',
+    status: 'live',
+    onServer: true,
   },
   {
     name: 'Extract text',
@@ -327,7 +329,8 @@ export const tools: readonly Tool[] = [
     category: 'ai',
     accepts: ['pdf', 'image'],
     description: 'Copy the words out of a scan',
-    status: 'planned',
+    intro: 'Get the words out of a photo, a screenshot or a scanned PDF. Reads English and Hindi.',
+    status: 'live',
   },
   {
     name: 'Remove background',
@@ -336,7 +339,8 @@ export const tools: readonly Tool[] = [
     category: 'ai',
     accepts: ['image'],
     description: 'Cut out the main subject',
-    status: 'planned',
+    intro: 'Cut the main subject out of a photo, on a clear or white background.',
+    status: 'live',
   },
   {
     name: 'Upscale image',
@@ -345,7 +349,8 @@ export const tools: readonly Tool[] = [
     category: 'ai',
     accepts: ['image'],
     description: 'Make a small picture larger',
-    status: 'planned',
+    intro: 'Make a small picture 2 or 4 times larger, and sharper than by stretching it.',
+    status: 'live',
   },
 ];
 

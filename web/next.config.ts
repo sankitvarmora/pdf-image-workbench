@@ -18,9 +18,9 @@ const nextConfig: NextConfig = {
         source: '/:path*',
         headers: securityHeaders(process.env, process.env.NODE_ENV === 'development'),
       },
-      // PDF.js and qpdf, with their WASM files. The version is in the address, so they never change.
+      // The engines and models that tools load, with their WASM files. The version is in the address, so they never change.
       {
-        source: '/:engine(pdfjs|qpdf)/:version/:path*',
+        source: '/:engine(pdfjs|qpdf|tesseract|onnx|models)/:version/:path*',
         headers: [
           { key: 'Cache-Control', value: 'public, max-age=31536000, immutable' },
           // For NEXT_PUBLIC_ASSETS_URL, which serves them from another address.

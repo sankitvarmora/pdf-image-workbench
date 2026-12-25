@@ -14,7 +14,7 @@ export const homeFaq: readonly FaqItem[] = [
   {
     question: 'When are my files deleted?',
     answer:
-      'Close the tab and your files are cleared from the page. Files that a tool sent to our server are deleted after 1 hour.',
+      'Close the tab and your files are cleared from the page. Files that a tool sent to our server are deleted within 1 hour.',
   },
   {
     question: 'Do I need an account?',
@@ -31,7 +31,8 @@ export const homeFaq: readonly FaqItem[] = [
   },
   {
     question: 'Which files can I use?',
-    answer: 'PDF, Word, Excel, PowerPoint, JPG, PNG and WebP. Each tool lists the types it opens.',
+    answer:
+      'PDF, Word, Excel, PowerPoint, saved web pages, JPG, PNG, WebP and HEIC. Each tool lists the types it opens.',
   },
   {
     question: 'Is there a file size limit?',
@@ -39,7 +40,8 @@ export const homeFaq: readonly FaqItem[] = [
   },
   {
     question: 'Do the AI tools work the same way?',
-    answer: '[ANSWER: whether AI tools run in the browser or on a server]',
+    answer:
+      'Yes, and they all run in your browser, so your pictures stay on your device. The first time you use one, your browser loads the program for it, up to 44 MB.',
   },
 ];
 

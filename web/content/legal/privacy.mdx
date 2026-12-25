@@ -1,6 +1,7 @@
 import { When } from '@/components/legal-page';
 import { countsUse } from '@/lib/analytics';
 import { checksForBots } from '@/lib/bot-check';
+import { converterUrl } from '@/lib/direct-job';
 import { siteName } from '@/lib/site';
 import { browserTools, listNames, serverTools } from '@/lib/tools';
 
@@ -12,7 +13,7 @@ This policy says what {siteName} handles when you use this website, why, and for
 
 - You don’t need an account, and we don’t ask for your name, email or phone number.
 - Some tools work in your browser, so we never receive your file. Others upload it to our server, and say so first.
-- We delete files from our server 1 hour after the job starts.
+- We delete files from our server {converterUrl ? 'as soon as you have the new one' : '1 hour after the job starts'}.
 - We set no cookies, show no ads and don’t follow you to other websites.
 
 ## Your files
@@ -21,9 +22,21 @@ This policy says what {siteName} handles when you use this website, why, and for
 
 **On our server.** {listNames(serverTools)} upload your file when you press the button. We use it only to make the file you asked for.
 
-- **What we receive:** the contents of the file, its size, and the options you chose, such as the language of a scan. Your browser doesn’t send the file’s name.
+- **What we receive:** the contents of the file, its size, and the options you chose, such as the size of the paper. Your browser doesn’t send the file’s name.
+
+<When is={converterUrl !== ''}>
+
+- **How long we keep it:** only while we work on it. Our server sends the new file back to your browser over the same connection, then deletes both.
+- **If you stop early:** when you cancel, or close the tab while the tool is working, the connection ends. Our server then stops and deletes the files.
+
+</When>
+
+<When is={converterUrl === ''}>
+
 - **How long we keep it:** we delete your upload when the work is done, and the finished file 1 hour after the job started. A check for old files runs every minute.
 - **If you stop early:** when you cancel, or close the tab while the tool is working, your browser asks our server to delete the files at once.
+
+</When>
 
 Your file may contain personal data about you or other people. We don’t look for it, copy it out or keep it. Please upload other people’s data only if you’re allowed to.
 
@@ -35,17 +48,38 @@ Your file may contain personal data about you or other people. We don’t look f
 
 Your device’s internet address reaches any website you open. We use it for the tools on our server, to stop one network from blocking everyone else.
 
+<When is={converterUrl !== ''}>
+
+- We keep it, or the range it belongs to, with the times of recent jobs, for up to 10 minutes. This is only in the memory of our program.
+- We don’t write it in the logs of our own program, and we don’t store it with your file.
+
+</When>
+
+<When is={converterUrl === ''}>
+
 - We keep it with a count of recent requests, for up to 10 minutes.
 - We keep it, or the range it belongs to, with the random numbers of your recent jobs, until 1 hour after the last of those jobs started.
 - We don’t write it in the logs of our own program, and we don’t store it with your file.
+
+</When>
 
 The companies that host the site may also log IP addresses, to run and protect their service: [HOSTING COMPANIES, WHAT THEY LOG, AND FOR HOW LONG].
 
 ### Records of jobs on our server
 
+<When is={converterUrl !== ''}>
+
+We don’t keep a record of your job. Our logs have one line for each: the name of the tool, the time it took, and the kind of error, for [HOW LONG LOGS ARE KEPT]. They have no file name, no contents and no IP address.
+
+</When>
+
+<When is={converterUrl === ''}>
+
 For each job we keep a random number, the name of the tool, your options, the number and total size of the files, and whether it worked. This is deleted 1 hour after the job started.
 
 Our logs keep the random number, the tool, the number of files, the time it took and the kind of error, for [HOW LONG LOGS ARE KEPT]. They have no file name, no contents and no IP address. We also keep a count of jobs per tool and day, for about a month.
+
+</When>
 
 ### What is saved on your device
 
@@ -83,15 +117,15 @@ If you write to us, we get your email address and what you wrote. We use them to
 
 ## Who else is involved
 
-- **Hosting:** the website, server and file storage run at [HOSTING COMPANIES], in [COUNTRY OR REGION]. They store data for us and may not use it for themselves.
+- **Hosting:** the website and server{converterUrl ? '' : ', and the file storage,'} run at [HOSTING COMPANIES], in [COUNTRY OR REGION]. They handle data for us and may not use it for themselves.
 
-<When is={checksForBots}>
+<When is={checksForBots && converterUrl === ''}>
 
 - **Cloudflare Turnstile:** before an upload to our server, your browser loads a check from Cloudflare that tells people from programs. Cloudflare sees your IP address and information about your browser. It doesn’t get your file, its name or your options. This doesn’t happen for tools that work in your browser. See [Cloudflare’s privacy policy](https://www.cloudflare.com/privacypolicy/).
 
 </When>
 
-We don’t sell personal data. We share it with others only if the law requires it, such as after a valid order from a court or authority. We can only hand over what we still have, and files are gone after 1 hour.
+We don’t sell personal data. We share it with others only if the law requires it, such as after a valid order from a court or authority. We can only hand over what we still have, and files are gone {converterUrl ? 'when the tool has finished' : 'after 1 hour'}.
 
 ## Why we may use this data
 
@@ -103,7 +137,7 @@ We process your file because you ask us to, by pressing the button on a page tha
 - Press Cancel while a tool is working, and our server deletes your files.
 - You can ask us what personal data we hold about you, ask us to correct or erase it, take back your consent, or name someone to use these rights for you.
 
-Most of the time we have nothing to look up: we don’t know who sent a job, and its files and records are deleted about an hour after it started. We can find messages that you sent us.
+Most of the time we have nothing to look up: we don’t know who sent a job, and its files are deleted {converterUrl ? 'when it ends' : 'about an hour after it started, with its records'}. We can find messages that you sent us.
 
 Write to [CONTACT EMAIL]. We answer within [NUMBER] days.
 
@@ -119,7 +153,7 @@ This site is for a general audience, and we don’t ask anyone’s age. If you�
 
 ## Security
 
-Uploads travel over an encrypted connection and are stored under random names. Each job has its own secret key, and the programs that open files have no internet connection. No system is perfectly safe. If something goes wrong with your data, we’ll tell the people affected and the authorities as the law requires.
+Uploads travel over an encrypted connection and are stored under random names. The programs that open files have no internet connection. No system is perfectly safe. If something goes wrong with your data, we’ll tell the people affected and the authorities as the law requires.
 
 ## Changes
 

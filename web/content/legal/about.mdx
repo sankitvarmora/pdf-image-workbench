@@ -1,6 +1,7 @@
 import { When } from '@/components/legal-page';
 import { countsUse } from '@/lib/analytics';
 import { checksForBots } from '@/lib/bot-check';
+import { converterUrl } from '@/lib/direct-job';
 import { siteName } from '@/lib/site';
 import { browserTools, listNames, serverTools } from '@/lib/tools';
 
@@ -22,6 +23,20 @@ These are {listNames(browserTools)}.
 
 These are {listNames(serverTools)}. They need programs that can’t run well in a browser. Their pages say “This tool uploads your file to our server”.
 
+<When is={converterUrl !== ''}>
+
+1. **You press the button.** Only then does the upload start, over an encrypted connection. Choosing a file isn’t enough to send it.
+2. **We leave out the file’s name.** Our server gets the contents, but not what you called the file.
+3. **A program does the work.** It runs without an internet connection, so nothing in your file can be sent on from there.
+4. **You get the new file.** It comes back over the same connection, and only to the browser tab that sent the job.
+5. **We delete both files at once.** Our server keeps no copy of your file or of the new one.
+
+If you press Cancel, or close the tab while the tool is still working, the connection ends. Our server then stops and deletes the files.
+
+</When>
+
+<When is={converterUrl === ''}>
+
 1. **You press the button.** Only then does the upload start, over an encrypted connection. Choosing a file isn’t enough to send it.
 2. **We leave out the file’s name.** Our server gets the contents, but not what you called the file. It stores the file under a random number.
 3. **A program does the work.** It runs in a closed space with no internet connection, so nothing in your file can be sent on from there.
@@ -35,7 +50,9 @@ If you press Cancel, or close the tab while the tool is still working, your brow
 
 After a tool has finished, there is no button to delete the new file sooner. It goes after the hour.
 
-<When is={checksForBots}>
+</When>
+
+<When is={checksForBots && converterUrl === ''}>
 
 Before an upload, Cloudflare Turnstile checks that it comes from a person and not a program. You don’t have to do anything. Cloudflare doesn’t get your file or its name. It does see your IP address, because your browser loads the check from Cloudflare.
 

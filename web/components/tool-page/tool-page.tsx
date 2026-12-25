@@ -111,6 +111,8 @@ export interface ToolPageProps<Options> {
     output: File,
     options: Options,
   ) => DownloadResult | undefined;
+  /** Shows the result itself under the download, such as a text that people want to copy. */
+  Result?: ComponentType<{ output: File }>;
 
   /**
    * Required for a tool that sends files anywhere: what is sent, where, and when it is
@@ -149,6 +151,7 @@ export function ToolPage<Options>({
   steps = [],
   resultNoun,
   describeResult,
+  Result,
   serverNotice,
 }: ToolPageProps<Options>) {
   const maxFiles = Math.min(ownMaxFiles, limits.maxFiles);
@@ -357,6 +360,7 @@ export function ToolPage<Options>({
             anotherLabel={Editor ? 'Keep editing' : `${verb.action} another`}
             onAnother={Editor ? clearJob : startOver}
           />
+          {Result && <Result output={output} />}
           {/* Every tool turns away a file over the limit, so don't suggest any. */}
           {kind && output.size <= maxFileBytes && (
             <NextTools tools={nextTools(tool, kind)} noun={noun} onPick={passOutput} />

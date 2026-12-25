@@ -42,6 +42,11 @@ export default defineConfig({
         'edit-image.spec.ts',
         'sign-pdf.spec.ts',
         'edit-pdf.spec.ts',
+        'ocr-pdf.spec.ts',
+        'extract-text.spec.ts',
+        'remove-background.spec.ts',
+        'upscale-image.spec.ts',
+        'heic-to-jpg.spec.ts',
         'security.spec.ts',
         'accessibility.spec.ts',
       ],
@@ -49,7 +54,7 @@ export default defineConfig({
     // These need the API and its engines too.
     {
       name: 'server',
-      testMatch: ['office-to-pdf.spec.ts', 'pdf-to-word.spec.ts', 'ocr-pdf.spec.ts'],
+      testMatch: ['office-to-pdf.spec.ts', 'pdf-to-word.spec.ts', 'html-to-pdf.spec.ts'],
       timeout: 180_000,
     },
   ],

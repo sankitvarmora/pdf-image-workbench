@@ -26,6 +26,14 @@ Each test uses a tool as a person does: add a file from [test-files](../../test-
 
 `npm run e2e -- --project browser` runs only the tools that need no API. `CHROME_PATH` uses a browser you have already.
 
+To test a site that is live, such as after a new version went out, give its address. It starts nothing here, and skips what needs the job API:
+
+```bash
+SITE_TO_TEST=https://pdf-image-workbench.vercel.app npm run e2e
+```
+
+To test with the converter in place of the job API, start it with `docker compose --profile direct up --build direct` in `/api`, and set `NEXT_PUBLIC_CONVERTER_URL=http://localhost:8090/convert` for the build and for the tests.
+
 The API allows 60 jobs in 10 minutes, and one run needs about 20. So after three runs in a row, wait, or start it with `RATE_LIMIT_JOBS=1000`.
 
 ## Accessibility

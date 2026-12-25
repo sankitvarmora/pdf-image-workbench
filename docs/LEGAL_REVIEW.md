@@ -35,14 +35,25 @@ Until `legalReviewed` in `web/lib/legal.ts` is `true`, the pages say that they a
 | No cookies | `web/lib/cookie-free.test.ts` |
 | Limits in the terms | `web/src/config/limits.ts`. The page reads it |
 
+The pages describe one of two servers, as set by `NEXT_PUBLIC_CONVERTER_URL` in the build. **The live site uses the converter**, so give the lawyer that version:
+
+| Statement with the converter | Code |
+|---|---|
+| Files are deleted when the new file has been sent, or when the visitor leaves | `serve` in `api/internal/direct/direct.go` |
+| Programs have no internet connection | `RunAlone` in `api/internal/worker/child.go` |
+| IP address or its range kept for up to 10 minutes, in memory only | `allow` in `direct.go` |
+| Logs hold the tool, the time and the kind of error | `connect` in `direct.go` |
+
+With the converter there is no virus scan, no Cloudflare check and no count of jobs per day. So delete the sentence about the virus scanner.
+
 Two parts show only when a setting was there at build time: the usage counts (`NEXT_PUBLIC_UMAMI_URL` and `NEXT_PUBLIC_UMAMI_WEBSITE_ID`) and Cloudflare Turnstile (`NEXT_PUBLIC_TURNSTILE_SITE_KEY`). Give the lawyer a version with both.
 
 ## True only if hosting is set up this way
 
 - HTTPS is used everywhere, including for the storage.
 - The storage keeps no old versions and no backups of files.
-- `FILE_TTL` is 1 hour, and the API or a worker is always running to delete files.
-- The sandboxes have no network, as in the Compose file.
+- With the job API: `FILE_TTL` is 1 hour, and the API or a worker is always running to delete files.
+- With the job API: the sandboxes have no network, as in the Compose file.
 - Logs of the host, proxy and storage are described in the policy. They may hold IP addresses.
 - Redis isn't backed up, or its backups are described too.
 

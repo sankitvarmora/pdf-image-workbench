@@ -4,7 +4,7 @@
 
 A privacy-first website of PDF and image tools, built for India first. Most tools run in the user's browser, so files never leave the device. The Go API is only for work a browser can't do well. "Papertuck" is a working name.
 
-**Status:** shared layout, reusable components, the `ToolPage` template and the home page are built. Live tools in the browser: Merge, Split, Compress, Organize, Protect, Sign and Edit PDF, PDF to JPG, JPG to PDF, and Crop, Edit, Rotate, Resize, Compress and Watermark image. On the server, through the job API: Word, Excel and PowerPoint to PDF, PDF to Word and OCR PDF. Each live tool has a Hindi page at `/hi/<slug>`, and `/blog` has guides. `/about`, `/privacy` and `/terms` are drafts until a lawyer has reviewed them.
+**Status:** all 25 tools are live. In the browser: Merge, Split, Compress, Organize, Protect, Sign, Edit and OCR PDF, PDF to JPG, JPG to PDF, HEIC to JPG, Crop, Edit, Rotate, Resize, Compress and Watermark image, Extract text, Remove background and Upscale image. On the server: Word, Excel, PowerPoint and HTML to PDF, and PDF to Word. Each live tool has a Hindi page at `/hi/<slug>`, and `/blog` has guides. `/about`, `/privacy` and `/terms` are drafts until a lawyer has reviewed them.
 
 Read before building:
 
@@ -32,11 +32,13 @@ Read before building:
 api/                  Go service
   main.go             The API: config, server start and shutdown
   cmd/worker/         The worker: takes jobs from one queue
+  cmd/direct/         The converter of the live site: a tool over one WebSocket, no queue or storage
   cmd/sandbox/        Runs LibreOffice or Tesseract for one worker, in a container with no network
   internal/config/    Settings from the environment, and limits.json
   internal/httpx/     Router, middleware, handlers, error answers
   internal/jobs/      Job type, and its state, queue and rate limits in Redis
   internal/worker/    Runs jobs, and the tool's own process
+  internal/direct/    The converter's protocol, limits and deletion
   internal/expiry/    Deletes files after an hour, from the API and the workers
   internal/tools/     One file per server tool, listed in `All`
   internal/storage/   S3-compatible storage and signed URLs
@@ -44,6 +46,7 @@ api/                  Go service
   internal/alert/     Telegram messages when a day or month gets costly
   internal/botcheck/  Bot check hook, and Cloudflare Turnstile
   docker-compose.yml  API, worker, Valkey, storage and ClamAV for local use
+vercel.json           The live site: the web app, and the converter at /convert
 .github/workflows/    CI: every check, on every push
 test-files/           Samples for the browser tests, made by make_files.py
 analytics/            Umami, which counts how tools are used, for local use and hosting
@@ -81,6 +84,11 @@ web/
   lib/analytics.ts    Anonymous counts of tool use. The only code that sends any
   lib/bot-check.ts    Invisible Turnstile check, for uploads to our server only
   lib/server-job.ts   Runs a tool on our server: upload, polling, download, cancel
+  lib/direct-job.ts   The same with the converter, when NEXT_PUBLIC_CONVERTER_URL is set
+  lib/ocr/            Reads the words in pictures and scanned pages, with tesseract.js
+  lib/onnx/           Loads and runs the models of the AI tools
+  lib/heic/           Reads HEIC photos, with the decoder of the device
+  models/             The upscale model, and how the models were made
   lib/use-history.ts  Undo and redo, for the editors
   lib/worker-job.ts   Runs a tool's work in a Web Worker
   lib/pdf/            Opening, reading and writing PDFs, shared by the PDF tools
@@ -100,7 +108,7 @@ web/
   lib/disk-files.ts   Keeps large results in IndexedDB instead of memory
   lib/file-kind.ts    Tells if a file is a PDF, an image or HEIC
   scripts/make-og-images.mjs Makes the link previews in public/og/
-  scripts/copy-engines.mjs Copies PDF.js and qpdf to public/ (not in Git)
+  scripts/copy-engines.mjs Copies engines and models to public/ (not in Git)
   lib/site.ts         Site name and the non-tool pages the layout links to
   public/samples/     Our sample files for the home page drop zone
   src/config/limits.ts Usage limits, the same for every visitor and tool
@@ -181,6 +189,7 @@ export function MergePdf() {
 - In `process`, stop when `signal` aborts, report only real progress, and throw `ToolError` with a message written for the person. Other errors show a general message.
 - Leave out `Options` for a tool with no settings. Its panel then shows only the button. `defaultOptions` is still needed, such as `{}`.
 - `checkOptions(options, files)` turns the button off and says why, such as an empty field. `describeResult` fills the band on the done screen, and its `note` says what the person should know about the result.
+- `Result` shows something under the download on the done screen, such as the words of Extract text. It gets `output`.
 - The done screen suggests next tools and passes them the finished file. `ToolPage` does this by itself. `nextSlugs` in `lib/tools.ts` sets which tools and their order. Live tools come first, and planned ones show "Not ready yet".
 - Results over 20 MB move to IndexedDB (`lib/disk-files.ts`) and are deleted when the tab closes. Don't store files anywhere else.
 - A tool where people work on the file by hand gives `Editor` in place of `Options`, with `maxFiles={1}`. It gets `EditorProps`, and builds its page with `EditorFrame` and `EditorTool`. Each `onChange` is one step to undo, so call it when a drag ends, not during it. The result downloads by itself. `features/organize-pdf` is the example, and `features/edit-pdf/page-editor.tsx` makes both Edit and Sign PDF. In browser tests use `openEditor`, `pressTool` and `saveFrom`.
@@ -245,6 +254,8 @@ export function MergePdf() {
 - Open PDFs in a worker with `readBytes` and `openPdf` from `lib/pdf/`. Make pictures with `OffscreenCanvas`, and pass the encoder in, so Vitest can test the rest without a browser. `features/compress-pdf/` is the example.
 - Test PDF tools on files from several programs in a real browser too. Programs wrap pictures and pages in filters that our own test files don't have.
 - `features/protect-pdf/` runs qpdf in a worker. `next.config.ts` gives it empty `fs`, `path` and `crypto`, because it asks for them in the browser too. Pass it settings in a file, so a password can't become an option.
+- Read text with `lib/ocr/`, and run a model with `lib/onnx/run-model.ts`, always in a worker with one thread. A new model needs a licence that allows commercial use, a row in `web/models/README.md` and its hash in `copy-engines.mjs`.
+- Never ship a HEVC decoder, such as libheif. It has patents (ADR-4). `lib/heic/` uses the one of the device.
 - Items on a page (`features/edit-pdf/items.ts`) are in points from the top left of the page as it's shown. `pageSpace` turns that into places in the file, also on turned and cropped pages.
 - In a merged file, attachments, accessibility tags and signatures' validity are lost.
 
@@ -254,6 +265,7 @@ export function MergePdf() {
 - Return errors up to `main`. Log with `log/slog`, and never log file names or contents.
 - Prefer table-driven tests next to the code.
 - To add a server tool: write a `Tool` in `internal/tools/` with the slug from `web/lib/tools.ts`, and add it to `All`. `Run` returns a `jobs.Failure` for a problem the person can fix. The worker does the rest: download, scan, time limit, upload, deletion.
+- The converter (`cmd/direct`) runs every tool with `Engine` `office`. It must finish within 2 minutes and use no other service. A tool must work there and in the job service.
 - A tool runs in a process of its own, which the worker starts from its own program. Don't run tools in the worker's process, and don't give them our environment.
 - Set the tool's `Engine`. A tool that starts other programs belongs in a sandbox (`office` or `ocr`), never in `GoEngine`. Its programs go in that target of `api/Dockerfile`. Never give a sandbox a network or keys, or let two workers share one.
 - Tests of real engines skip themselves where the programs aren't installed. Run them in the images: see `api/README.md`.
@@ -278,13 +290,13 @@ In `/web`:
 |---|---|
 | `npm install` | Install dependencies |
 | `npm run dev` | Dev server on http://localhost:3000. Server tools also need the API, at `NEXT_PUBLIC_API_URL` (default http://localhost:8080). Component gallery at `/dev/components`, dummy tool at `/dev/tool-page` |
-| `npm run copy-engines` | Copy PDF.js and qpdf to `public/`. `dev` and `build` run it for you |
+| `npm run copy-engines` | Copy PDF.js, qpdf, Tesseract, ONNX Runtime and the models to `public/`. `dev` and `build` run it for you |
 | `npm run og-images` | Make the link previews and the iPhone icon. Needs Chrome, or its path in `CHROME_PATH` |
 | `npm run export-limits` | Copy `src/config/limits.ts` to the API |
 | `npm run lint` | ESLint, warnings fail |
 | `npm run typecheck` | TypeScript only |
 | `npm test` | Vitest |
-| `npm run e2e` | Browser tests, after `npm run build` and with the API running. `-- --project browser` needs no API |
+| `npm run e2e` | Browser tests, after `npm run build` and with the API running. `-- --project browser` needs no API. `SITE_TO_TEST=https://…` tests a live site |
 | `npm run build` | Production build |
 | `npm start` | Serve the production build |
 | `npx shadcn@latest add <name>` | Add a shadcn/ui component, then restyle it |
@@ -303,6 +315,7 @@ In `/api`:
 |---|---|
 | `docker compose up --build` | The whole job service on http://localhost:8080. Check: `curl localhost:8080/readyz` |
 | `docker compose up --build api office-worker office-sandbox` | Only one engine |
+| `docker compose --profile direct up --build direct` | The converter on http://localhost:8090. Build the site with `NEXT_PUBLIC_CONVERTER_URL=http://localhost:8090/convert` |
 | `docker compose down -v` | Stop it, and delete its files |
 | `go run .` | Only the API. Needs Redis and S3, see `.env.example` |
 | `go run ./cmd/worker` | Only the worker. Needs the same |

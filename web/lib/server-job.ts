@@ -1,15 +1,18 @@
 import { limits } from '../src/config/limits';
 import { checksForBots, getBotToken } from './bot-check';
+import { converterUrl, runDirectJob } from './direct-job';
 import { ToolError, type ToolJob } from './tool-job';
 
 // Runs a tool on our server: uploads the files, waits for the job, gets the result.
-// See api/README.md for the API.
+// See api/README.md for the API. The live site uses the converter in direct-job.ts instead.
 
 /** Every server tool shows this before a file is chosen, and again beside its button. */
 export const serverNotice =
-  'This tool uploads your file to our server. We delete it after 1 hour.' +
+  (converterUrl
+    ? 'This tool uploads your file to our server. We delete it as soon as your new file is ready.'
+    : 'This tool uploads your file to our server. We delete it after 1 hour.') +
   // The file itself never goes there.
-  (checksForBots ? ' Cloudflare checks that the upload comes from a person.' : '');
+  (checksForBots && !converterUrl ? ' Cloudflare checks that the upload comes from a person.' : '');
 
 /** Pass to `ToolPage` as `steps`. `work` says what the server does, such as "Converting". */
 export function serverSteps(work: string): readonly string[] {
@@ -60,6 +63,9 @@ export async function runServerJob(
   { tool, options = {}, files, showsPercent = false }: ServerJobInput,
   { signal, onProgress }: ToolJob,
 ): Promise<Blob> {
+  if (converterUrl) {
+    return runDirectJob({ tool, options, files, showsPercent }, { signal, onProgress });
+  }
   signal.throwIfAborted();
   onProgress({ step: step.upload, action: 'Uploading', percent: 0 });
   const job = await reserve(tool, options, files, signal);

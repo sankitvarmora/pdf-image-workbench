@@ -11,7 +11,7 @@
 
 ## 1. Architecture at a glance
 
-The architecture is **browser-first**. Every tool that can run well on the user's device runs there, in a Web Worker, using JS/WASM engines. The Go backend handles only what browsers can't do well: Office-quality conversion, heavy OCR and AI.
+The architecture is **browser-first**. Every tool that can run well on the user's device runs there, in a Web Worker, using JS/WASM engines. The Go backend handles only what browsers can't do well: conversion of Office files and web pages.
 
 The site is free for everyone, with no accounts, plans or payments, so nothing here identifies a visitor. The limits are the same for all (§1.2).
 
@@ -108,13 +108,13 @@ All licences must be re-checked by the licence CI job (§3.3) whenever versions 
 | **qpdf** CLI | Repair / decrypt fallback | Apache-2.0 | |
 | **LibreOffice** headless | Office → PDF, PDF → Word | MPL-2.0 | In a sandbox of our own (§8.2), not Gotenberg |
 | **Tesseract** with **Poppler** | OCR in English and Hindi | Apache-2.0; Poppler GPL-2.0, run as a separate program | In a sandbox (§8.2) |
-| **Gotenberg** (Docker) | HTTP API over **Chromium** (HTML/URL → PDF) | MIT (Chromium: BSD-3) | Internal network only. Not built |
+| **Chromium** headless | HTML → PDF | BSD-3 | In the `office` sandbox, with no network. Not Gotenberg |
 | **libvips** via **govips** | Server image ops (fallbacks, thumbnails) | libvips LGPL-2.1 (dynamically linked), govips MIT | Dynamic linking keeps us LGPL-compliant |
-| **onnxruntime** + **onnxruntime_go** | Server inference (background removal fallback, inpainting) | MIT / MIT | |
+| **onnxruntime** + **onnxruntime_go** | Server inference (inpainting) | MIT / MIT | |
 | **excelize** | Write XLSX (tables → Excel) | BSD-3-Clause | |
 | **Docling** (Python service) | PDF layout/table structure → Markdown/Excel | MIT | Check bundled model licences at integration time |
 | **PaddleOCR** (Python service) | High-accuracy OCR, multilingual, tables (PP-Structure) | Apache-2.0 | V2 |
-| **Real-ESRGAN** (ncnn build) | Upscale | BSD-3-Clause (ncnn-vulkan build: MIT) | Use official weights only; many community upscale models are non-commercial |
+| **Real-ESRGAN** | Upscale, in the browser (`web/models/README.md`) | BSD-3-Clause | Use official weights only; many community upscale models are non-commercial |
 | **LaMa** | Inpainting / object removal | Apache-2.0 | V2 |
 | **Calibre** `ebook-convert` | EPUB → PDF | GPL-3.0 | Runs as a separate server process, never distributed, so GPL obligations aren't triggered. Get a quick legal sign-off |
 
@@ -158,9 +158,9 @@ All licences must be re-checked by the licence CI job (§3.3) whenever versions 
 | Passport photo sheet | V1 | 🖥️ | Tile on A4/4×6 with cut marks → JPG or PDF | Canvas, pdf-lib |
 | Watermark image | Built | 🖥️ | Text in a corner, the middle or all over, in the device's font, which has Indian scripts. A logo isn't built yet | Canvas |
 | Basic photo editor | Built | 🖥️ | Crop, turn, resize, seven filters, and brightness, contrast, color and warmth, as one color matrix. Sharpening and text aren’t built yet | OffscreenCanvas |
-| Remove background | V1 | 🖥️ (WebGPU/WASM) → ☁️ fallback | Segmentation model in a worker. **Models: BiRefNet-lite (MIT) or U²-Net/u2netp (Apache-2.0), exported to ONNX and quantised.** Avoid `@imgly/background-removal` (AGPL) and BRIA RMBG models (non-commercial licence) | onnxruntime-web (MIT); server: onnxruntime_go (MIT) |
+| Remove background | Built | 🖥️ | A segmentation model in a worker, one thread, then edges that follow the picture. U²-Net (44 MB) for the best edges, its small version (5 MB) for slow connections. Don’t use `@imgly/background-removal` (AGPL) or BRIA RMBG models (non-commercial licence) | onnxruntime-web (MIT), models in `web/models/README.md` (Apache-2.0) |
 | Blur faces / regions | V1 | 🖥️ | Detect faces → Gaussian/pixelate | MediaPipe (Apache-2.0) |
-| Upscale image | V2 | ☁️ | 2×/4× on a CPU worker (GPU later) | Real-ESRGAN ncnn (BSD-3 / MIT) |
+| Upscale image | Built | 🖥️ | 2× up to 4 megapixels, 4× up to 1. In overlapping tiles, in a few workers | onnxruntime-web (MIT), Real-ESRGAN (BSD-3) |
 | Collage / meme maker | V2 | 🖥️ | Templates on Konva | Konva |
 | Remove object / cleanup | V2 | ☁️ | Mask drawn in the browser → LaMa inpainting | LaMa (Apache-2.0), onnxruntime |
 
@@ -170,28 +170,28 @@ All licences must be re-checked by the licence CI job (§3.3) whenever versions 
 |---|---|---|---|---|
 | JPG/PNG/WebP → PDF | Built | 🖥️ | Most JPGs go in unchanged, without their camera data. PNG keeps every pixel. WebP, print colors and JPGs that the camera saved on their side become a new JPG. A4 pages or pages as large as each picture. **HEIC isn't built:** see note below | pdf-lib |
 | PDF → JPG/PNG | Built | 🖥️ | PDF.js draws each page at 96, 150 or 300 dpi, up to 16 megapixels, the most an iPhone can draw. Several come in a ZIP | PDF.js, fflate |
-| Image format converter | MVP | 🖥️ | JPG ↔ PNG ↔ WebP ↔ AVIF; HEIC → JPG | jSquash (AVIF via libaom, BSD-2) |
+| HEIC → JPG or PNG | Built | 🖥️ | With the decoder of the device only, see the note below | Our own reader of the file, WebCodecs |
+| Image format converter | MVP | 🖥️ | JPG ↔ PNG ↔ WebP ↔ AVIF | jSquash (AVIF via libaom, BSD-2) |
 | Word → PDF | Built | ☁️ | LibreOffice headless in a sandbox (§8.2); Indic fonts installed in the image. DOCX and DOC | LibreOffice (MPL-2.0), Noto, Carlito, Liberation (OFL), Caladea (Apache-2.0) |
 | Excel → PDF, PPT → PDF | Built | ☁️ | Same as Word → PDF. XLSX, XLS, PPTX and PPT | Same |
 | PDF → Excel | V1 | ☁️ | Docling table extraction → excelize | Docling (MIT), excelize (BSD-3) |
 | PDF → PowerPoint | V1 | 🖥️ | Image-based slides (one rendered page per slide), clearly labelled "not editable". Editable PPTX: commercial API later | PDF.js, PptxGenJS (MIT) |
 | PDF → Word | Built, basic | ☁️ | LibreOffice's PDF import. Pages look close to the original, but every line is a text box, tables aren't real tables, scans stay pictures, and **Hindi and other Indian scripts come out scrambled**. The page says so. **A better way is undecided (ADR-1).** One option is Docling (structure → Markdown → DOCX via our Go writer) for text documents. Evaluate a pay-per-use commercial API for layout-faithful output, within a fixed monthly budget. Avoid `pdf2docx` (depends on PyMuPDF, which is AGPL) | Docling (MIT); commercial API TBD |
-| HTML / URL → PDF | V2 | ☁️ | Gotenberg Chromium. **SSRF guard:** resolve DNS in Go, block private/link-local IPs, 20 s timeout, no file:// | Gotenberg, Chromium (BSD-3) |
+| HTML → PDF | Built | ☁️ | Chromium in the sandbox opens one saved HTML or MHTML file, with scripts off and no network, so it can’t load anything else. **Addresses (URL → PDF) aren’t built:** they need an SSRF guard (resolve DNS in Go, block private and link-local IPs) | Chromium (BSD-3) |
 | PDF → text / Markdown | V1 | 🖥️ | PDF.js text items → heuristics for headings/lists; server Docling option for complex layouts | PDF.js; Docling (MIT) |
 | TXT → PDF | V2 | 🖥️ | Paginate, shape with harfbuzzjs, embed Noto | pdf-lib, harfbuzzjs, fontkit |
 | EPUB → PDF | V2 | ☁️ | `ebook-convert` in an isolated container | Calibre (GPL-3.0, server-only) |
 
-> **HEIC note:** HEIC decoding means libheif (LGPL-3.0) plus HEVC patents. Plan: (1) use native decoding where the browser supports it (Safari); (2) otherwise load **libheif-js** as a *separate, dynamically loaded* WASM module (LGPL-compliant: unmodified, replaceable, with the licence notice shown), or fall back to a server conversion. **Get a legal review on HEVC patent exposure before V1.**
+> **HEIC note:** iPhone photos use HEVC, which has patents, and libheif is LGPL-3.0. So we ship no decoder. Safari opens HEIC by itself. In other browsers `web/lib/heic/` reads the file and gives its tiles to the decoder of the device (WebCodecs), which most computers and Android phones have. Where there is none, the tool says so and names another browser. **To support every device we need a decoder of our own, and a legal review on HEVC patents first (ADR-4).**
 
 ### 2.6 Scanner and OCR
 
 | Tool | Release | Where | Implementation | Libraries (licence) |
 |---|---|---|---|---|
 | Scan to PDF (camera) | MVP | 🖥️ | `getUserMedia` → live edge detection → capture → perspective warp → B/W/enhance filters → multi-page → PDF | OpenCV.js (Apache-2.0), jscanify (MIT), pdf-lib |
-| OCR → searchable PDF, large files | Built | ☁️ | Poppler draws each page, Tesseract reads it (English, Hindi), qpdf lays the words over the unchanged page. Pages that have text are left alone | Tesseract, tessdata_fast, qpdf (Apache-2.0), Poppler (GPL-2.0, separate program) |
-| OCR → searchable PDF, small files | V1 | 🖥️ | tesseract.js per page (multi-threaded if cross-origin isolated) → per-page PDF with text layer → merge | tesseract.js (Apache-2.0), tessdata_fast (Apache-2.0), pdf-lib |
+| OCR → searchable PDF | Built | 🖥️ | PDF.js draws each page, tesseract.js reads it (English, Hindi) in a few workers, pdf-lib lays the words over the unchanged page. Pages that have text are left alone. The job API has the same tool with Tesseract itself, for very long scans, but the site doesn’t use it | tesseract.js, tessdata_fast (Apache-2.0), pdf-lib |
 | Indian-language OCR | V1 | 🖥️ | Language data downloaded on demand from R2, cached by the service worker | Same |
-| Image → text | V1 | 🖥️ | Quick OCR → clipboard | tesseract.js |
+| Image → text | Built | 🖥️ | As OCR PDF, for pictures and PDFs. Shows the words, to copy or to save | tesseract.js |
 | ID card to one page | V1 | 🖥️ | Two captures → auto-crop → place on one A4 | OpenCV.js, pdf-lib |
 | High-accuracy OCR + tables → Excel | V2 | ☁️ | PaddleOCR PP-OCR + PP-Structure → excelize | PaddleOCR (Apache-2.0), excelize (BSD-3) |
 
@@ -201,7 +201,8 @@ Checked in December 2026. Every other live tool runs in the browser already.
 
 | Tool on our server | Can it move? | Why |
 |---|---|---|
-| OCR PDF | **Yes**, for small files | The same Tesseract exists as WASM (tesseract.js, Apache-2.0). It is slower on phones, and each person downloads the engine and the language data once. Keep the server for long scans. This is the best next step to save cost, because OCR jobs take the most processor time |
+| OCR PDF | **Done** | Reads a page in a few seconds. Each person downloads the engine and the language data once |
+| HTML to PDF | No | A page can’t save another page as a PDF without the print window |
 | Word, Excel and PowerPoint to PDF | Not well | LibreOffice exists as WASM, but it is far over our budget of 3 MB per engine, and needs more memory than many phones give a page. Smaller libraries lose the layout, which is the point of the tool |
 | PDF to Word | Undecided | Same engine, so the same problem. A simple version that keeps only text and pictures could run in the browser. Part of ADR-1 |
 
@@ -432,7 +433,7 @@ Base: `https://api.<domain>/v1`. JSON over HTTPS. There is no login, and no cook
 
 - The paths have no `/v1` yet. `api/README.md` has examples and the error codes.
 - A wrong token, an unknown job and an expired job all answer 404, so nobody can find out which jobs exist.
-- Server tools: `word-to-pdf`, `excel-to-pdf`, `powerpoint-to-pdf`, `pdf-to-word`, `ocr-pdf`, and `merge-pdf` to try the service with. The website merges in the browser, so `merge-pdf` is off unless `SERVER_MERGE_PDF=true`, and production needs no `go` worker.
+- Server tools: `word-to-pdf`, `excel-to-pdf`, `powerpoint-to-pdf`, `pdf-to-word`, `html-to-pdf`, `ocr-pdf`, and `merge-pdf` to try the service with. The website merges in the browser, so `merge-pdf` is off unless `SERVER_MERGE_PDF=true`, and production needs no `go` worker.
 
 ---
 
@@ -531,6 +532,18 @@ A tool error, a crash or a timeout ends the job, because it would only happen ag
 - Measured on a developer machine with 2 CPUs: 60 full pages in English and Hindi take 40 s.
 - Not built: a custom seccomp profile (Docker's default applies), and a stronger sandbox such as gVisor.
 
+### 8.3 The converter: one connection, no queue
+
+The live site uses `cmd/direct` in place of the API, queue, workers and storage. It is one container with LibreOffice and Chromium, and runs beside the site as a second Vercel service at `/convert` (see `vercel.json`). So it costs nothing on the free plan.
+
+- **One WebSocket for each job:** sizes and options → files → progress → result. Vercel limits a normal upload to 4.5 MB, but not a WebSocket. When it closes, both files are deleted.
+- **One job at a time** in each container, up to 6 visitors waiting, 2 minutes for a job, 20 jobs in 10 minutes from one address. The count is in memory, so each container counts for itself.
+- **Sandbox:** the tool runs in a process of its own, with new user, network, process and IPC namespaces. So it has no network, and none of our environment. This is weaker than the containers in §8.2, because it shares a file system with the converter. The converter has no keys that a bad file could steal.
+- **Not there:** virus scan, Turnstile, the owner's status page, and tools that take longer than 5 minutes.
+- **Free plan limits:** 4 hours of processor time and 100 GB of traffic a month. After that Vercel stops the whole site until the next month. A conversion takes about 1 to 5 seconds. Move to the job service when there are more visitors.
+
+`NEXT_PUBLIC_CONVERTER_URL` in the web build chooses the converter. Without it, the site uses the job API.
+
 **Logs:** never log storage keys together with IP addresses, and never log file names or content.
 
 ---
@@ -541,7 +554,7 @@ A tool error, a crash or a timeout ends the job, because it would only happen ag
 - Job tokens: random 256-bit values, stored hashed, useless once the job expires (1 h).
 - Secrets in the DO/GitHub secret stores; least-privilege Spaces keys (object read/write/delete on `jobs/` only).
 - Dependency and licence scanning in CI; container image scanning (Trivy, Apache-2.0).
-- HTML/URL → PDF: SSRF guard (§2.5).
+- HTML → PDF: no network and no scripts (§2.5).
 - ClamAV scan for server uploads (GPL-2.0, runs as a separate daemon; server-side only). It is on when `CLAMD_ADDR` is set. A file that can't be scanned isn't processed.
 
 ### 9.1 Security headers

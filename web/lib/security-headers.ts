@@ -14,18 +14,28 @@ function originOf(name: string, address: string): string {
   return new URL(address).origin;
 }
 
+/** A path is on our own site, which `'self'` allows already, also for WebSockets. */
+function converterSources(address: string): string[] {
+  if (address.startsWith('/')) return [];
+  const origin = originOf('NEXT_PUBLIC_CONVERTER_URL', address);
+  return [origin, origin.replace('http', 'ws')];
+}
+
 export function contentSecurityPolicy(settings: Settings, isDevelopment: boolean): string {
   const optional = (name: string) => {
     const address = settings[name];
     return address ? [originOf(name, address)] : [];
   };
+  // The live site converts with its own server, so it needs no job API and no storage.
+  const converter = settings.NEXT_PUBLIC_CONVERTER_URL;
   const api = originOf('NEXT_PUBLIC_API_URL', settings.NEXT_PUBLIC_API_URL || localApi);
-  if (api !== localApi && !settings.STORAGE_URL) {
+  if (!converter && api !== localApi && !settings.STORAGE_URL) {
     throw new Error(
       'Set STORAGE_URL to the address that download links of the API start with. Without it, browsers refuse the results of every server tool.',
     );
   }
   const storage = originOf('STORAGE_URL', settings.STORAGE_URL || localFiles);
+  const servers = converter ? converterSources(converter) : [api, storage];
   const assets = optional('NEXT_PUBLIC_ASSETS_URL');
   const botCheck = settings.NEXT_PUBLIC_TURNSTILE_SITE_KEY ? [turnstile] : [];
 
@@ -48,8 +58,7 @@ export function contentSecurityPolicy(settings: Settings, isDevelopment: boolean
     'connect-src': [
       "'self'",
       'blob:',
-      api,
-      storage,
+      ...servers,
       ...assets,
       ...optional('NEXT_PUBLIC_UMAMI_URL'),
       ...(isDevelopment ? ['ws:'] : []),

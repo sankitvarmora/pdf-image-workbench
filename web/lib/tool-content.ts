@@ -135,7 +135,7 @@ export const toolContent: Readonly<Record<string, ToolContent | undefined>> = {
     seo: {
       title: 'Word to PDF converter: free, no signup',
       description:
-        'Turn DOCX and DOC files into PDFs. Free, with no signup. Your file is converted on our server and deleted after 1 hour.',
+        'Turn DOCX and DOC files into PDFs. Free, with no signup. Your file is converted on our server and deleted within 1 hour.',
     },
     howTo: {
       title: 'How to turn a Word file into a PDF',
@@ -158,7 +158,7 @@ export const toolContent: Readonly<Record<string, ToolContent | undefined>> = {
         {
           question: 'Is my file safe?',
           answer:
-            'Yes. Your file goes to our server only to make the PDF, and it’s deleted after 1 hour. If you cancel, it’s deleted right away.',
+            'Yes. Your file goes to our server only to make the PDF, and it’s deleted within 1 hour. If you cancel, it’s deleted right away.',
         },
         {
           question: 'Will it look the same?',
@@ -181,7 +181,7 @@ export const toolContent: Readonly<Record<string, ToolContent | undefined>> = {
     seo: {
       title: 'Excel to PDF converter: free, no signup',
       description:
-        'Turn XLSX and XLS files into PDFs. Free, with no signup. Your file is converted on our server and deleted after 1 hour.',
+        'Turn XLSX and XLS files into PDFs. Free, with no signup. Your file is converted on our server and deleted within 1 hour.',
     },
     howTo: {
       title: 'How to turn an Excel file into a PDF',
@@ -204,7 +204,7 @@ export const toolContent: Readonly<Record<string, ToolContent | undefined>> = {
         {
           question: 'Is my file safe?',
           answer:
-            'Yes. Your file goes to our server only to make the PDF, and it’s deleted after 1 hour. If you cancel, it’s deleted right away.',
+            'Yes. Your file goes to our server only to make the PDF, and it’s deleted within 1 hour. If you cancel, it’s deleted right away.',
         },
         {
           question: 'Will it look the same?',
@@ -227,7 +227,7 @@ export const toolContent: Readonly<Record<string, ToolContent | undefined>> = {
     seo: {
       title: 'PowerPoint to PDF: free, no signup',
       description:
-        'Turn PPTX and PPT files into PDFs. Free, with no signup. Your file is converted on our server and deleted after 1 hour.',
+        'Turn PPTX and PPT files into PDFs. Free, with no signup. Your file is converted on our server and deleted within 1 hour.',
     },
     howTo: {
       title: 'How to turn a presentation into a PDF',
@@ -250,7 +250,7 @@ export const toolContent: Readonly<Record<string, ToolContent | undefined>> = {
         {
           question: 'Is my file safe?',
           answer:
-            'Yes. Your file goes to our server only to make the PDF, and it’s deleted after 1 hour. If you cancel, it’s deleted right away.',
+            'Yes. Your file goes to our server only to make the PDF, and it’s deleted within 1 hour. If you cancel, it’s deleted right away.',
         },
         {
           question: 'Will it look the same?',
@@ -273,7 +273,7 @@ export const toolContent: Readonly<Record<string, ToolContent | undefined>> = {
     seo: {
       title: 'PDF to Word converter: free, no signup',
       description:
-        'Turn a PDF into a Word file you can edit. Free, with no signup. Your file is converted on our server and deleted after 1 hour.',
+        'Turn a PDF into a Word file you can edit. Free, with no signup. Your file is converted on our server and deleted within 1 hour.',
     },
     howTo: {
       title: 'How to turn a PDF into a Word file',
@@ -299,7 +299,7 @@ export const toolContent: Readonly<Record<string, ToolContent | undefined>> = {
         {
           question: 'Is my file safe?',
           answer:
-            'Yes. Your file goes to our server only to make the Word file, and it’s deleted after 1 hour. If you cancel, it’s deleted right away.',
+            'Yes. Your file goes to our server only to make the Word file, and it’s deleted within 1 hour. If you cancel, it’s deleted right away.',
         },
         {
           question: 'How good is the result?',
@@ -323,7 +323,7 @@ export const toolContent: Readonly<Record<string, ToolContent | undefined>> = {
     seo: {
       title: 'OCR PDF in Hindi, English: free, no signup',
       description:
-        'Turn a scanned PDF into one you can search and copy from, in Hindi and English. Free, with no signup. Your file is read on our server and deleted after 1 hour.',
+        'Turn a scanned PDF into one you can search and copy from, in Hindi and English. Free, with no signup. Your file is read on your own device.',
     },
     howTo: {
       title: 'How to make a scan searchable',
@@ -338,7 +338,7 @@ export const toolContent: Readonly<Record<string, ToolContent | undefined>> = {
         },
         {
           title: 'Press the button',
-          text: 'Your PDF is uploaded to our server and read there. Long scans take a few minutes.',
+          text: 'Your browser loads the text reader, about 7 MB, and reads the pages. Long scans take a few minutes.',
         },
         { title: 'Download the file', text: 'Save a PDF you can search, or just the text.' },
       ],
@@ -348,8 +348,7 @@ export const toolContent: Readonly<Record<string, ToolContent | undefined>> = {
       items: [
         {
           question: 'Is my file safe?',
-          answer:
-            'Yes. Your file goes to our server only to read the words, and it’s deleted after 1 hour. If you cancel, it’s deleted right away.',
+          answer: 'Yes. Your browser reads it on your own device, so it’s never uploaded.',
         },
         {
           question: 'How accurate is it?',
@@ -364,7 +363,241 @@ export const toolContent: Readonly<Record<string, ToolContent | undefined>> = {
         {
           question: 'How long does it take?',
           answer:
-            'It depends on the number of pages and how busy our server is. Keep the page open until it’s done.',
+            'It depends on the number of pages and your device. A computer is much quicker than a phone. Keep the page open until it’s done.',
+        },
+      ],
+    },
+  },
+  'html-to-pdf': {
+    seo: {
+      title: 'HTML to PDF converter: free, no signup',
+      description:
+        'Turn a saved web page (HTML or MHTML) into a PDF. Free, with no signup. Your file is converted on our server and deleted within 1 hour.',
+    },
+    howTo: {
+      title: 'How to save a web page as a PDF',
+      steps: [
+        {
+          title: 'Save the page as a file',
+          text: 'On a computer, press Ctrl+S in your browser. In Chrome on Android, choose Download in the menu.',
+        },
+        {
+          title: 'Add the file',
+          text: 'Drop the HTML or MHTML file on the page, or choose it from your device.',
+        },
+        { title: 'Choose the paper', text: 'Pick A4 or US Letter, upright or sideways.' },
+        {
+          title: 'Convert and download',
+          text: 'Your file is converted on our server. Then save your new PDF.',
+        },
+      ],
+    },
+    faq: {
+      title: 'Questions about HTML to PDF',
+      items: [
+        {
+          question: 'Can I paste a web address?',
+          answer:
+            'No. Save the page as a file first, then add that file. This way it also works for pages that only you can see.',
+        },
+        {
+          question: 'Why are pictures missing?',
+          answer:
+            'A plain HTML file only says where its pictures are, and we don’t load anything from the internet. Save the page as “Webpage, single file” (MHTML), which has the pictures inside.',
+        },
+        {
+          question: 'Do scripts in the page run?',
+          answer:
+            'No. Parts that a page builds with scripts can be missing if the saved file doesn’t have them.',
+        },
+        {
+          question: 'Is my file safe?',
+          answer:
+            'Yes. Your file goes to our server only to make the PDF, and it’s deleted within 1 hour. If you cancel, it’s deleted right away.',
+        },
+      ],
+    },
+  },
+  'extract-text': {
+    seo: {
+      title: 'Image to text (OCR): free, no signup',
+      description:
+        'Copy the words out of a photo, screenshot or scanned PDF, in Hindi and English. Free, with no signup. Your files are read on your own device.',
+    },
+    howTo: {
+      title: 'How to get text out of a picture',
+      steps: [
+        { title: 'Add your files', text: 'Add photos, screenshots or PDFs, up to 20 at a time.' },
+        {
+          title: 'Choose the language',
+          text: 'Pick English, Hindi or both. One language gives a better result.',
+        },
+        {
+          title: 'Press the button',
+          text: 'The first time, your browser loads the text reader, about 7 MB.',
+        },
+        { title: 'Copy or download', text: 'Copy the words, or save them as a text file.' },
+      ],
+    },
+    faq: {
+      title: 'Questions about getting text',
+      items: [
+        {
+          question: 'Are my files uploaded?',
+          answer: 'No. Your browser reads them on your own device, so they never leave it.',
+        },
+        {
+          question: 'How accurate is it?',
+          answer:
+            'Clear, printed words work best. Handwriting, blurred photos and small numbers often have mistakes, so check anything important.',
+        },
+        {
+          question: 'How do I take a good photo?',
+          answer:
+            'Hold the phone flat above the page, in good light and without shadows. Fill the picture with the page.',
+        },
+        {
+          question: 'How long does it take?',
+          answer:
+            'A few seconds for a photo on a computer, and longer on a phone. Keep the page open until it’s done.',
+        },
+      ],
+    },
+  },
+  'remove-background': {
+    seo: {
+      title: 'Remove background: free, no signup',
+      description:
+        'Cut the main subject out of a photo, on a clear or white background. Free, with no signup. Your photos stay on your own device.',
+    },
+    howTo: {
+      title: 'How to remove a background',
+      steps: [
+        {
+          title: 'Add your photos',
+          text: 'Drop JPG, PNG or WebP pictures on the page, up to 20 at a time.',
+        },
+        {
+          title: 'Choose a background',
+          text: 'Keep it clear, as a PNG, or make it white, as a JPG.',
+        },
+        {
+          title: 'Press the button',
+          text: 'The first time, your browser loads the tool: 44 MB for the best edges, or 5 MB for quick ones.',
+        },
+        { title: 'Download', text: 'Save the picture. Several come together in one ZIP.' },
+      ],
+    },
+    faq: {
+      title: 'Questions about removing backgrounds',
+      items: [
+        {
+          question: 'Are my photos uploaded?',
+          answer: 'No. The work happens in your browser, on your own device.',
+        },
+        {
+          question: 'Which photos work best?',
+          answer:
+            'One clear subject, such as a person or a product, that stands out from what is behind it. Fine hair, glass and busy scenes are hard.',
+        },
+        {
+          question: 'Can I use it for passport photos?',
+          answer:
+            'You can make the background white. Check the rules of the form first, because many don’t accept edited photos.',
+        },
+        { question: 'Does the picture get smaller?', answer: 'No. It keeps its width and height.' },
+      ],
+    },
+  },
+  'upscale-image': {
+    seo: {
+      title: 'Upscale image 2x or 4x: free, no signup',
+      description:
+        'Make a small picture 2 or 4 times larger, with sharper edges. Free, with no signup. The picture stays on your own device.',
+    },
+    howTo: {
+      title: 'How to make a picture larger',
+      steps: [
+        {
+          title: 'Add your picture',
+          text: 'Drop it on the page, or choose it from your computer or phone.',
+        },
+        {
+          title: 'Choose the size',
+          text: 'Make it 2 times larger, or 4 times for a small picture.',
+        },
+        {
+          title: 'Press the button',
+          text: 'Your browser adds detail piece by piece. This can take a minute or more.',
+        },
+        { title: 'Download', text: 'Save the larger picture. Your original doesn’t change.' },
+      ],
+    },
+    faq: {
+      title: 'Questions about upscaling',
+      items: [
+        {
+          question: 'Is my picture uploaded?',
+          answer: 'No. The work happens in your browser, on your own device.',
+        },
+        {
+          question: 'Is the new detail real?',
+          answer:
+            'No. The tool guesses what is likely, from many other pictures. Don’t use it to read a number plate or to prove something.',
+        },
+        {
+          question: 'How large can my picture be?',
+          answer:
+            'Up to 4 megapixels for 2 times, and up to 1 megapixel for 4 times. Phones can’t open much more than the result of that.',
+        },
+        {
+          question: 'Why does it take so long?',
+          answer:
+            'It works out every pixel on your device. A computer is much quicker than a phone.',
+        },
+      ],
+    },
+  },
+  'heic-to-jpg': {
+    seo: {
+      title: 'HEIC to JPG converter: free, no signup',
+      description:
+        'Turn iPhone photos (HEIC) into JPG or PNG pictures that open everywhere. Free, with no signup. Your photos are never uploaded.',
+    },
+    howTo: {
+      title: 'How to turn HEIC into JPG',
+      steps: [
+        {
+          title: 'Add your photos',
+          text: 'Drop HEIC photos on the page, or choose them, up to 20 at a time.',
+        },
+        {
+          title: 'Choose JPG or PNG',
+          text: 'JPG is right for most uses. PNG keeps every detail in a much larger file.',
+        },
+        { title: 'Press the button', text: 'Your browser converts the photos on your own device.' },
+        { title: 'Download', text: 'Save the picture. Several come together in one ZIP.' },
+      ],
+    },
+    faq: {
+      title: 'Questions about HEIC to JPG',
+      items: [
+        {
+          question: 'Are my photos uploaded?',
+          answer: 'No. Your browser converts them on your own device.',
+        },
+        {
+          question: 'Which browsers does it work in?',
+          answer:
+            'Safari on iPhone, iPad and Mac. Chrome and Edge on most Android phones and computers also work, if the device can play HEVC video. If yours can’t, the tool says so.',
+        },
+        {
+          question: 'Is the place where I took the photo kept?',
+          answer: 'No. The new picture has no place, time or camera details in it.',
+        },
+        {
+          question: 'Can my iPhone save JPG in the first place?',
+          answer: 'Yes. In Settings, open Camera, then Formats, and choose Most Compatible.',
         },
       ],
     },

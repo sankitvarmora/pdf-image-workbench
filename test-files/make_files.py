@@ -10,12 +10,15 @@ The words in the files are checked by the tests in web/e2e/, so change both toge
 
 import base64
 import io
+import math
+import struct
 import subprocess
 import tempfile
 from pathlib import Path
 
 import msoffcrypto
 import pikepdf
+import pillow_heif
 from docx import Document
 from docx.shared import Cm
 from openpyxl import Workbook
@@ -192,7 +195,78 @@ def html():
     (folder / "normal.mhtml").write_bytes("\r\n".join("\n".join(lines).split("\n")).encode())
 
 
+def box(kind, *parts, version=None, flags=0):
+    content = b"".join(parts)
+    if version is not None:
+        content = bytes([version]) + flags.to_bytes(3, "big") + content
+    return struct.pack(">I4s", len(content) + 8, kind.encode()) + content
+
+
+def tiled_heic(picture, encoder, turn):
+    """A HEIC as iPhones save it: 512 pixel tiles, and a note to turn it `turn` times to the left."""
+    size, (width, height) = 512, picture.size
+    columns, rows = math.ceil(width / size), math.ceil(height / size)
+    tiles, setting = [], None
+    for index in range(rows * columns):
+        # Past the edge of the picture, its last pixels repeat.
+        tile = Image.new("RGB", (size, size))
+        corner = (index % columns * size, index // columns * size)
+        part = picture.crop((*corner, min(width, corner[0] + size), min(height, corner[1] + size)))
+        tile.paste(part.resize((size, size)))
+        tile.paste(part)
+        file = io.BytesIO()
+        tile.save(file, encoder, quality=80)
+        data = file.getvalue()
+        name = {"HEIF": b"hvcC", "AVIF": b"av1C"}[encoder]
+        at = data.index(name) - 4
+        setting = data[at:at + struct.unpack(">I", data[at:at + 4])[0]]
+        at = data.index(b"mdat") + 4
+        tiles.append(data[at:])
+    kind = {"HEIF": b"hvc1", "AVIF": b"av01"}[encoder]
+    grid = struct.pack(">BBBBHH", 0, 0, rows - 1, columns - 1, width, height)
+    numbers = range(2, len(tiles) + 2)
+    item = lambda number, name: box("infe", struct.pack(">HH4s", number, 0, name), b"\0", version=2)
+
+    def header(start):
+        """`start` is where the tiles are in the file."""
+        places, at = struct.pack(">HHHHII", 1, 1, 0, 1, 0, len(grid)), start
+        for number, tile in zip(numbers, tiles):
+            places += struct.pack(">HHHHII", number, 0, 0, 1, at, len(tile))
+            at += len(tile)
+        ispe = lambda *values: box("ispe", struct.pack(">II", *values), version=0)
+        properties = box("ipco", setting, ispe(size, size), ispe(width, height), box("irot", bytes([turn])))
+        # Each item with its properties, counted from 1. The highest bit says that it's needed.
+        links = struct.pack(">IHBBB", len(tiles) + 1, 1, 2, 3, 0x84)
+        links += b"".join(struct.pack(">HBBB", number, 2, 0x81, 2) for number in numbers)
+        meta = box("meta",
+                   box("hdlr", struct.pack(">I4s13x", 0, b"pict"), version=0),
+                   box("pitm", struct.pack(">H", 1), version=0),
+                   box("iloc", struct.pack(">HH", 0x4400, len(tiles) + 1), places, version=1),
+                   box("iinf", struct.pack(">H", len(tiles) + 1), item(1, b"grid"),
+                       *(item(number, kind) for number in numbers), version=0),
+                   box("iref", box("dimg", struct.pack(f">HH{len(tiles)}H", 1, len(tiles), *numbers)), version=0),
+                   box("iprp", properties, box("ipma", links, version=0)),
+                   box("idat", grid), version=0)
+        return box("ftyp", b"heic", bytes(4), b"mif1heic") + meta
+    start = len(header(0)) + 8
+    return header(start) + box("mdat", *tiles)
+
+
+def heic():
+    folder = HERE / "heic"
+    folder.mkdir(exist_ok=True)
+    pillow_heif.register_heif_opener()
+    # Red, green, blue and yellow, as in image/corners.png. The phone was held upright.
+    corners = Image.open(HERE / "image" / "corners.png").convert("RGB").resize((1200, 600), Image.NEAREST)
+    lying = corners.rotate(-90, expand=True)
+    (folder / "phone.heic").write_bytes(tiled_heic(lying, "HEIF", 1))
+    # The same with AV1 in place of HEVC, because the browser of our tests can't open HEVC.
+    (folder / "phone-av1.heic").write_bytes(tiled_heic(lying, "AVIF", 1))
+    (folder / "corrupted.heic").write_bytes((folder / "phone.heic").read_bytes()[:700])
+
+
 office()
 pdf()
 image()
 html()
+heic()

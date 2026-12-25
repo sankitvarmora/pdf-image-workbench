@@ -1,21 +1,17 @@
 import {
   JpegEmbedder,
-  PDFArray,
-  PDFDict,
-  PDFName,
-  PDFRef,
   PngEmbedder,
   StandardFontEmbedder,
   StandardFonts,
   type PDFContext,
-  type PDFObject,
+  type PDFRef,
 } from 'pdf-lib';
 import { removeUnused } from '@/features/compress-pdf/clean-up';
 import { swapExtension } from '@/lib/file-name';
-import { asDict, asNumber } from '@/lib/pdf/pdf-objects';
+import { drawOnPage, number, numbers, type PageResources } from '@/lib/pdf/draw-on-page';
 import { PdfWriter } from '@/lib/pdf/pdf-writer';
 import { isOutOfMemory, readBytes } from '@/lib/pdf/read-bytes';
-import { openPdf, visibleBox, type Box, type SourcePage } from '@/lib/pdf/source-pdf';
+import { openPdf } from '@/lib/pdf/source-pdf';
 import { ToolError, type ToolJob } from '@/lib/tool-job';
 import {
   baseline,
@@ -42,9 +38,15 @@ export async function writeItems(
     const { context, pages } = await openPdf(await readBytes(file));
     const things = new SharedThings(context, drawText);
     const used = [...new Set(items.map((item) => item.page))];
-    for (const [index, number] of used.entries()) {
-      const onPage = items.filter((item) => item.page === number);
-      await writeOnPage(context, pages[number], onPage, things);
+    for (const [index, pageNumber] of used.entries()) {
+      await drawOnPage(context, pages[pageNumber], async (resources, { height }) => {
+        const parts: string[] = [];
+        for (const item of items) {
+          if (item.page === pageNumber) parts.push(await writeItem(item, things, resources));
+        }
+        // Items count from the top, and a PDF from the bottom.
+        return `1 0 0 1 0 ${number(height)} cm\n${parts.join('\n')}`;
+      });
       onProgress({ percent: ((index + 1) / used.length) * 90 });
     }
     removeUnused(context);
@@ -59,8 +61,6 @@ export async function writeItems(
     );
   }
 }
-
-type Kind = 'Font' | 'XObject' | 'ExtGState';
 
 /** The font and pictures that several items use. Each goes into the file once. */
 class SharedThings {
@@ -105,91 +105,6 @@ class SharedThings {
     const isJpeg = bytes[0] === 0xff && bytes[1] === 0xd8;
     const embedder = isJpeg ? await JpegEmbedder.for(bytes) : await PngEmbedder.for(bytes);
     return embedder.embedIntoContext(this.context);
-  }
-}
-
-async function writeOnPage(
-  context: PDFContext,
-  { ref, entries }: SourcePage,
-  items: readonly PageItem[],
-  things: SharedThings,
-) {
-  const page = context.lookup(ref);
-  if (!(page instanceof PDFDict)) throw new Error('No page');
-  const get = (key: string) => entries.get(PDFName.of(key));
-  const box = visibleBox(context, (key) => entries.get(key));
-  const turn = asNumber(context, get('Rotate')) ?? 0;
-  const unit = asNumber(context, get('UserUnit')) ?? 1;
-
-  const resources = new PageResources(context, get('Resources'));
-  const parts: string[] = [];
-  for (const item of items) parts.push(await writeItem(item, things, resources));
-
-  const { matrix, height } = pageSpace(box, turn, unit);
-  // Items count from the top, and a PDF from the bottom.
-  const drawing = `Q q ${numbers(matrix)} cm 1 0 0 1 0 ${number(height)} cm\n${parts.join('\n')}\nQ`;
-  const old = context.lookup(get('Contents'));
-  const streams = old instanceof PDFArray ? old.asArray() : old ? [get('Contents')] : [];
-  page.set(
-    PDFName.of('Contents'),
-    context.obj([
-      // Whatever the page changed, such as its scale, ends before our part.
-      context.register(context.flateStream('q\n')),
-      ...streams.filter((item): item is PDFObject => item !== undefined),
-      context.register(context.flateStream(`\n${drawing}`)),
-    ]),
-  );
-  page.set(PDFName.of('Resources'), resources.dict);
-}
-
-/** The names a page's content uses, copied, because other pages can share the list. */
-class PageResources {
-  readonly dict: PDFDict;
-
-  constructor(
-    private readonly context: PDFContext,
-    old: PDFObject | undefined,
-  ) {
-    this.dict = asDict(context, old)?.clone(context) ?? context.obj({});
-  }
-
-  /** Gives it a name that the page doesn't have. */
-  add(kind: Kind, ref: PDFRef): string {
-    const key = PDFName.of(kind);
-    let list = this.own.get(kind);
-    if (!list) {
-      list = asDict(this.context, this.dict.get(key))?.clone(this.context) ?? this.context.obj({});
-      this.own.set(kind, list);
-      this.dict.set(key, list);
-    }
-    for (const [name, value] of list.entries()) {
-      if (value === ref && name.asString().startsWith('/Added')) return name.asString();
-    }
-    let count = 1;
-    while (list.has(PDFName.of(`Added${count}`))) count += 1;
-    list.set(PDFName.of(`Added${count}`), ref);
-    return `/Added${count}`;
-  }
-
-  private readonly own = new Map<Kind, PDFDict>();
-}
-
-/**
- * From places on the page as it's shown, counted from the bottom left, to places in the file.
- * `height` is the height as shown.
- */
-export function pageSpace({ x, y, width, height }: Box, rotate: number, unit = 1) {
-  const turn = ((rotate % 360) + 360) % 360;
-  const u = 1 / unit;
-  switch (turn) {
-    case 90:
-      return { matrix: [0, u, -u, 0, x + width, y], height: width * unit };
-    case 180:
-      return { matrix: [-u, 0, 0, -u, x + width, y + height], height: height * unit };
-    case 270:
-      return { matrix: [0, -u, u, 0, x, y + height], height: width * unit };
-    default:
-      return { matrix: [u, 0, 0, u, x, y], height: height * unit };
   }
 }
 
@@ -243,8 +158,6 @@ function isPlain(text: string, font: StandardFontEmbedder): boolean {
   }
 }
 
-const number = (value: number) => String(+value.toFixed(3));
-const numbers = (values: readonly number[]) => values.map(number).join(' ');
 /** "#ff0000" as "1 0 0". */
 const color = (hex: string) =>
   numbers([1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255));

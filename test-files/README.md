@@ -28,6 +28,8 @@ The folder `image` has pictures:
 
 The folder `html` has one web page of 2 pages, in English and Hindi, with a picture and a script that must not run: `normal.html`, and `normal.mhtml` as phones save it. `corrupted.html` isn't a web page. It is made from [page.html](page.html).
 
+The folder `heic` has a photo of 1200 x 600 with the colors of `corners.png`, on its side and in tiles, as iPhones save them: `phone.heic` (HEVC), and `phone-av1.heic` for browsers without HEVC, such as the one in the tests. `corrupted.heic` is cut off.
+
 "Large" means many pages, not many MB, because Git keeps every version of a file forever. The tests make the really big ones when they run: a file over the limit of 100 MB, and a merged PDF over 20 MB.
 
 To change a file, change [make_files.py](make_files.py) and run it. The tests look for words and page counts in these files.

@@ -42,6 +42,16 @@ describe('contentSecurityPolicy', () => {
     expect(rule('script-src', {}, true)).toContain("'unsafe-eval'");
   });
 
+  it('lets the page talk to the converter instead of the job API', () => {
+    const at = (address: string) =>
+      rule('connect-src', { NEXT_PUBLIC_CONVERTER_URL: address }).slice(3);
+    expect(at('/convert')).toEqual([]);
+    expect(at('https://c.example.com/convert')).toEqual([
+      'https://c.example.com',
+      'wss://c.example.com',
+    ]);
+  });
+
   it('stops a build that would break every download', () => {
     expect(() => rule('connect-src', { ...live, STORAGE_URL: '' })).toThrow('STORAGE_URL');
     expect(() => rule('connect-src', { NEXT_PUBLIC_API_URL: 'api.example.com' })).toThrow('full');

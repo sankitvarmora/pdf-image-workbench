@@ -19,6 +19,10 @@ pnpm-debug.log*
 # Copied from their packages by web/scripts/copy-engines.mjs
 /web/public/pdfjs/
 /web/public/qpdf/
+/web/public/tesseract/
+/web/public/onnx/
+/web/public/models/
+/web/.models/
 
 # Playwright
 /web/test-results/

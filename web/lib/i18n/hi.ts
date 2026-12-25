@@ -83,6 +83,10 @@ export const hindi: Dictionary = {
 
   // What happens to the files
   'Your files stay on your device': 'आपकी फ़ाइलें आपके डिवाइस पर ही रहती हैं',
+  'This tool uploads your file to our server. We delete it as soon as your new file is ready.':
+    'यह टूल आपकी फ़ाइल हमारे सर्वर पर अपलोड करता है। नई फ़ाइल तैयार होते ही हम उसे हटा देते हैं।',
+  'The connection to our server was lost. Check your connection, then try again.':
+    'हमारे सर्वर से कनेक्शन टूट गया। अपना कनेक्शन जांचें, फिर दोबारा कोशिश करें।',
   'This tool uploads your file to our server. We delete it after 1 hour.':
     'यह टूल आपकी फ़ाइल हमारे सर्वर पर अपलोड करता है। हम उसे 1 घंटे बाद हटा देते हैं।',
   'Cloudflare checks that the upload comes from a person.':
@@ -631,4 +635,94 @@ export const hindi: Dictionary = {
     'इस फ़ाइल के शब्द पहले से चुने और खोजे जा सकते हैं, इसलिए कुछ करने की ज़रूरत नहीं है।',
   'This took too long, so it was stopped. Try again with smaller files.':
     'इसमें बहुत समय लगा, इसलिए काम रोक दिया गया। छोटी फ़ाइलों के साथ फिर कोशिश करें।',
+
+  // HEIC to JPG, HTML to PDF, and the AI tools
+  'Turn iPhone photos into JPG or PNG pictures that open everywhere.':
+    'iPhone की फ़ोटो को JPG या PNG में बदलें, जो हर जगह खुलती हैं।',
+  'Turn a web page that you saved as a file into a PDF.': 'फ़ाइल में सेव किए हुए वेब पेज को PDF में बदलें।',
+  'Get the words out of a photo, a screenshot or a scanned PDF. Reads English and Hindi.':
+    'फ़ोटो, स्क्रीनशॉट या स्कैन की हुई PDF से शब्द निकालें। अंग्रेज़ी और हिन्दी पढ़ता है।',
+  'Cut the main subject out of a photo, on a clear or white background.':
+    'फ़ोटो से मुख्य चीज़ को अलग करें, खाली या सफ़ेद बैकग्राउंड पर।',
+  'Make a small picture 2 or 4 times larger, and sharper than by stretching it.':
+    'छोटी फ़ोटो को 2 या 4 गुना बड़ा करें, खींचकर बड़ा करने से ज़्यादा साफ़।',
+  photos: 'फ़ोटो',
+  text: 'टेक्स्ट फ़ाइल',
+  'Drop your photos here': 'अपनी फ़ोटो यहां छोड़ें',
+  'Add more photos': 'और फ़ोटो जोड़ें',
+  'HEIC photos': 'HEIC फ़ोटो',
+  'JPG, PNG, WebP or PDF': 'JPG, PNG, WebP या PDF',
+  'Saved web pages (HTML or MHTML)': 'सेव किए हुए वेब पेज (HTML या MHTML)',
+  'The words we found': 'मिले हुए शब्द',
+  Copied: 'कॉपी हो गया',
+  'Copy text': 'टेक्स्ट कॉपी करें',
+  'The text is copied. Paste it where you need it.': 'टेक्स्ट कॉपी हो गया। जहां चाहिए वहां पेस्ट करें।',
+  'Your browser didn’t let us copy it. Select the text and copy it yourself.':
+    'ब्राउज़र ने कॉपी नहीं करने दिया। टेक्स्ट चुनकर खुद कॉपी करें।',
+  'Check names and numbers. The reader can make mistakes.':
+    'नाम और नंबर जांच लें। पढ़ने में गलतियां हो सकती हैं।',
+  'Language of the text': 'टेक्स्ट की भाषा',
+  'Read {files}': '{files} पढ़ें',
+  'Getting ready': 'तैयारी हो रही है',
+  'Loading the text reader': 'टेक्स्ट पढ़ने वाला हिस्सा लोड हो रहा है',
+  'Loading the tool': 'टूल लोड हो रहा है',
+  'Nothing (PNG)': 'कुछ नहीं (PNG)',
+  'White (JPG)': 'सफ़ेद (JPG)',
+  'Put the cutout on any color or picture later.': 'बाद में इसे किसी भी रंग या फ़ोटो पर लगाएं।',
+  'For documents and online shops.': 'दस्तावेज़ और ऑनलाइन दुकान के लिए।',
+  'Best edges': 'सबसे अच्छे किनारे',
+  Quick: 'जल्दी',
+  'Loads 44 MB the first time.': 'पहली बार 44 MB लोड होता है।',
+  'Loads 5 MB the first time. It can miss thin parts.':
+    'पहली बार 5 MB लोड होता है। पतले हिस्से छूट सकते हैं।',
+  '{background}, Best edges': '{background}, सबसे अच्छे किनारे',
+  '{background}, Quick': '{background}, जल्दी',
+  'New background': 'नया बैकग्राउंड',
+  'Cut out {files}': '{files} का बैकग्राउंड हटाएं',
+  'Cutting out': 'बैकग्राउंड हट रहा है',
+  'Cut out another': 'दूसरी फ़ोटो का बैकग्राउंड हटाएं',
+  'Finding the subject': 'मुख्य चीज़ ढूंढी जा रही है',
+  'How much larger': 'कितना बड़ा',
+  '2 times': '2 गुना',
+  '4 times': '4 गुना',
+  'For pictures up to 4 megapixels.': '4 मेगापिक्सल तक की फ़ोटो के लिए।',
+  'For small pictures, up to 1 megapixel.': '1 मेगापिक्सल तक की छोटी फ़ोटो के लिए।',
+  Upscaling: 'फ़ोटो बड़ी हो रही है',
+  'Upscale another': 'दूसरी फ़ोटो बड़ी करें',
+  'Adding detail': 'बारीकियां जोड़ी जा रही हैं',
+  'This picture is too large to make 4 times larger. Choose 2 times, or a picture under 1 megapixel.':
+    'यह फ़ोटो 4 गुना करने के लिए बहुत बड़ी है। 2 गुना चुनें, या 1 मेगापिक्सल से छोटी फ़ोटो।',
+  'This picture is large already, so there’s nothing to gain. Choose one under 4 megapixels.':
+    'यह फ़ोटो पहले से बड़ी है, इसलिए कोई फ़ायदा नहीं होगा। 4 मेगापिक्सल से छोटी फ़ोटो चुनें।',
+  'This picture is too large for this device. Try again on a computer.':
+    'यह फ़ोटो इस डिवाइस के लिए बहुत बड़ी है। कंप्यूटर पर कोशिश करें।',
+  High: 'ज़्यादा',
+  'Looks the same as the photo.': 'मूल फ़ोटो जैसी ही दिखती है।',
+  'Smaller files, quick to send.': 'छोटी फ़ाइलें, जल्दी भेजी जाती हैं।',
+  'Converting your photos': 'आपकी फ़ोटो बदली जा रही हैं',
+  'Large files that keep every detail.': 'हर बारीकी रखने वाली बड़ी फ़ाइलें।',
+  'US Letter': 'US Letter (अमेरिकी साइज़)',
+  '{name}, Upright': '{name}, सीधा',
+  '{name}, Sideways': '{name}, आड़ा',
+  Upright: 'सीधा',
+  Sideways: 'आड़ा',
+  'For wide tables.': 'चौड़ी टेबल के लिए।',
+  'Paper size': 'काग़ज़ का साइज़',
+  'Which way up': 'किस तरफ़ से',
+  'The part that reads text couldn’t be loaded. Check your connection, then try again.':
+    'टेक्स्ट पढ़ने वाला हिस्सा लोड नहीं हुआ। अपना कनेक्शन जांचें, फिर कोशिश करें।',
+  'A page is too large for this device. Try again on a computer.':
+    'एक पेज इस डिवाइस के लिए बहुत बड़ा है। कंप्यूटर पर कोशिश करें।',
+  'A part of this tool couldn’t be loaded. Check your connection, then try again.':
+    'इस टूल का एक हिस्सा लोड नहीं हुआ। अपना कनेक्शन जांचें, फिर कोशिश करें।',
+  "{name} can't be opened. It may be damaged, or another type of file than its name says.":
+    '{name} नहीं खुल सकती। हो सकता है वह खराब हो, या किसी और तरह की फ़ाइल हो।',
+  'This browser can’t open HEIC photos on this device. On an iPhone, iPad or Mac, open this page in Safari. On a computer or Android phone, try Chrome.':
+    'यह ब्राउज़र इस डिवाइस पर HEIC फ़ोटो नहीं खोल सकता। iPhone, iPad या Mac पर यह पेज Safari में खोलें। कंप्यूटर या Android फ़ोन पर Chrome आज़माएं।',
+  '{name} is too large for this device. Try a computer.':
+    '{name} इस डिवाइस के लिए बहुत बड़ी है। कंप्यूटर आज़माएं।',
+  '{name} couldn’t be read by this device. Try it on another one.':
+    'यह डिवाइस {name} को नहीं पढ़ सका। दूसरे डिवाइस पर कोशिश करें।',
+  'This photo is too large for this device. Try a computer.':
+    'यह फ़ोटो इस डिवाइस के लिए बहुत बड़ी है। कंप्यूटर आज़माएं।',
 };

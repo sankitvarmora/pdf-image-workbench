@@ -1,8 +1,9 @@
 import { degrees, PDFDocument, PDFName, type PDFDict } from 'pdf-lib';
 import { getDocument, VerbosityLevel } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { describe, expect, it, vi } from 'vitest';
+import { pageSpace } from '@/lib/pdf/draw-on-page';
 import { baseline, inkFrom, itemPath, resizeItem, smoothLine, type PageItem } from './items';
-import { pageSpace, writeItems } from './write-items';
+import { writeItems } from './write-items';
 
 const text: PageItem = {
   ...{ id: 'item-1', type: 'text', page: 0, text: 'Meena (1)', size: 20, color: '#c41a1a' },
@@ -83,7 +84,11 @@ describe('writeItems', () => {
 
   it('counts in the units of the page', () => {
     const box = { x: 0, y: 0, width: 100, height: 200 };
-    expect(pageSpace(box, 0, 2)).toEqual({ matrix: [0.5, 0, 0, 0.5, 0, 0], height: 400 });
+    expect(pageSpace(box, 0, 2)).toEqual({
+      matrix: [0.5, 0, 0, 0.5, 0, 0],
+      width: 200,
+      height: 400,
+    });
     expect(pageSpace(box, -90)).toEqual(pageSpace(box, 270));
   });
 });

@@ -29,7 +29,7 @@ const promises = [
   {
     icon: Trash2,
     title: 'Deleted automatically',
-    text: 'Close the tab and your files are cleared from the page. Files on our server are deleted after 1 hour.',
+    text: 'Close the tab and your files are cleared from the page. Files on our server are deleted within 1 hour.',
   },
   {
     icon: UserRoundX,
@@ -66,7 +66,7 @@ export function PrivacySection() {
           </div>
           <p className="mt-5 text-small text-ink-muted">
             {listNames(serverTools)} need our server. They say so before you choose a file, and we
-            delete your file after 1 hour.
+            delete your file within 1 hour.
           </p>
         </div>
       </div>

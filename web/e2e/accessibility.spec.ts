@@ -22,7 +22,6 @@ const pages = [
   '/tools',
   '/blog',
   '/blog/compress-pdf-under-100kb',
-  '/html-to-pdf',
   '/help',
   '/about',
   '/privacy',

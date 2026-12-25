@@ -46,6 +46,8 @@ export function watchForUploads(page: Page) {
 
 /** Skips the wait for a job that can't come. */
 export async function needApi() {
+  // A build with a converter, or the live site, doesn't use the API.
+  if (process.env.SITE_TO_TEST || process.env.NEXT_PUBLIC_CONVERTER_URL) return;
   const url = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8080';
   const ready = await fetch(`${url}/readyz`).then(
     (response) => response.ok,

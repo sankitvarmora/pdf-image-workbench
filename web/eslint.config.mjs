@@ -13,6 +13,8 @@ export default defineConfig([
     'build/**',
     'public/pdfjs/**',
     'public/qpdf/**',
+    'public/tesseract/**',
+    'public/onnx/**',
     'next-env.d.ts',
   ]),
   globalIgnores(['test-results/**', 'playwright-report/**']),
