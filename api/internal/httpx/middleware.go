@@ -18,6 +18,10 @@ func (s *Server) allowOrigins(next http.Handler) http.Handler {
 		header := w.Header()
 		header.Set("X-Content-Type-Options", "nosniff")
 		header.Set("Cache-Control", "no-store")
+		// The answers are JSON. If a browser opens one as a page, nothing in it may run.
+		header.Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
+		// Browsers ignore this over plain HTTP, such as on localhost.
+		header.Set("Strict-Transport-Security", "max-age=31536000")
 		header.Add("Vary", "Origin")
 		origin := r.Header.Get("Origin")
 		if origin != "" && slices.Contains(s.AllowedOrigins, origin) {

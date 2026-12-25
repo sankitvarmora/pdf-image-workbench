@@ -5,6 +5,7 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"strings"
 	"testing"
@@ -61,6 +62,9 @@ func TestS3(t *testing.T) {
 	if _, err := NewS3(ctx, cfg); err != nil {
 		t.Fatalf("bucket exists already: %v", err)
 	}
+	if err := store.CheckVersions(ctx); err != nil {
+		t.Errorf("a bucket without versions: %v", err)
+	}
 	job, _ := jobs.New("test", time.Now(), time.Hour)
 	for _, key := range []string{job.InputKey(0), job.OutputKey()} {
 		if err := store.Put(ctx, key, strings.NewReader("content"), 7, "text/plain"); err != nil {
@@ -96,6 +100,24 @@ func TestS3(t *testing.T) {
 	}
 	if err := store.Delete(ctx, []string{job.OutputKey()}); err != nil {
 		t.Errorf("delete a file that is gone: %v", err)
+	}
+}
+
+func TestCheckVersions(t *testing.T) {
+	for status, refused := range map[string]bool{"Enabled": true, "Suspended": false, "": false} {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = io.WriteString(w, "<VersioningConfiguration><Status>"+status+"</Status></VersioningConfiguration>")
+		}))
+		store, err := NewS3(context.Background(), config.S3{
+			Endpoint: server.URL, PublicEndpoint: server.URL, Region: "auto", Bucket: "jobs", AccessKey: "a", SecretKey: "b",
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := store.CheckVersions(context.Background()); (err != nil) != refused {
+			t.Errorf("versioning %q: %v", status, err)
+		}
+		server.Close()
 	}
 }
 

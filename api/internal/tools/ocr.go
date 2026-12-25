@@ -129,6 +129,9 @@ func readPages(ctx context.Context, task Task) ([]ocrPage, error) {
 		return nil, fmt.Errorf("%w: %w", jobs.Failure{Code: jobs.CodeDamaged, File: 1}, err)
 	}
 	output, err := runProgram(ctx, "pdftotext", "-q", task.Inputs[0], "-")
+	if errors.Is(err, errMuchOutput) {
+		return nil, jobs.Failure{Code: jobs.CodeUnpacked, File: 1}
+	}
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", jobs.Failure{Code: jobs.CodeDamaged, File: 1}, err)
 	}
@@ -259,7 +262,11 @@ func (r pageReader) addLayers(ctx context.Context, pages []*ocrPage, output stri
 	if err := runQPDF(ctx, append(join, "--", layers)...); err != nil {
 		return err
 	}
-	return runQPDF(ctx, r.input, "--overlay", layers, "--to="+strings.Join(numbers, ","), "--", output)
+	joined := filepath.Join(r.dir, "joined.pdf")
+	if err := runQPDF(ctx, r.input, "--overlay", layers, "--to="+strings.Join(numbers, ","), "--", joined); err != nil {
+		return err
+	}
+	return removeScripts(ctx, joined, output)
 }
 
 // runQPDF accepts exit code 3, which means that it worked with warnings.

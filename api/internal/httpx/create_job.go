@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"mime/multipart"
 	"net/http"
+	"net/netip"
 	"os"
 	"time"
 
@@ -57,14 +58,14 @@ func (s *Server) handleCreateJob(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	job, token := jobs.New(request.Tool, s.Now(), s.FileTTL)
-	if err := s.reserve(ctx, &job, request, rateKey(s.clientIP(r))); err != nil {
+	if err := s.reserve(ctx, &job, request, s.clientIP(r)); err != nil {
 		s.refuse(w, r, "reserve job", err)
 		return
 	}
 	writeJSON(w, http.StatusCreated, "application/json", newJobResponse(job, token))
 }
 
-func (s *Server) reserve(ctx context.Context, job *jobs.Job, request createJobRequest, visitor string) error {
+func (s *Server) reserve(ctx context.Context, job *jobs.Job, request createJobRequest, visitor netip.Addr) error {
 	tool, found := s.Tools[request.Tool]
 	if !found {
 		return badRequest("unknown_tool", "This tool doesn't exist.")
@@ -92,11 +93,13 @@ func (s *Server) reserve(ctx context.Context, job *jobs.Job, request createJobRe
 	} else if err != nil {
 		return err
 	}
-	reserved, err := s.Jobs.Reserve(ctx, *job, visitor, s.MaxRunning, timeToStart)
-	if err == nil && !reserved {
+	full, err := s.Jobs.Reserve(ctx, *job,
+		jobs.Share{Key: rateKey(visitor), Most: s.MaxRunning},
+		jobs.Share{Key: rangeKey(visitor), Most: s.MaxRunningRange}, timeToStart)
+	if err == nil && full != nil {
 		return newProblem(http.StatusTooManyRequests, "too_many_jobs", fmt.Sprintf(
 			"We're still working on %s from your network. Please wait a few minutes for one to finish, then try again.",
-			countJobs(s.MaxRunning)))
+			countJobs(full.Most)))
 	}
 	return err
 }
@@ -139,6 +142,11 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx, most := r.Context(), job.Bytes+formOverhead
+	// Again, because any number of jobs can be reserved while the queue has room for one more.
+	if err := s.checkQueue(ctx, s.Tools[job.Tool]); err != nil {
+		s.refuse(w, r, "check queue", err)
+		return
+	}
 	limit := s.uploadTime(job.Bytes)
 	// The extra minute is for saving the last file.
 	err := s.Jobs.StartUpload(ctx, job, limit+time.Minute)
@@ -151,7 +159,9 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 		err = readProblem(&http.MaxBytesError{Limit: most})
 	}
 	if err == nil {
-		_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(limit))
+		control := http.NewResponseController(w)
+		_ = control.SetReadDeadline(time.Now().Add(limit))
+		_ = control.SetWriteDeadline(time.Now().Add(limit + time.Minute))
 		r.Body = http.MaxBytesReader(w, r.Body, most)
 		err = s.readFiles(r, job)
 	}

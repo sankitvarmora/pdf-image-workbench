@@ -38,12 +38,15 @@ type Turnstile struct {
 	secret string
 	// URL is Cloudflare's address. Tests change it.
 	URL    string
+	hosts  []string
 	client *http.Client
 }
 
-// NewTurnstile takes the widget's secret key.
-func NewTurnstile(secret string) *Turnstile {
+// NewTurnstile takes the widget's secret key, and the hosts of the websites that may ask for
+// tokens. Without hosts, tokens from any website count, which Cloudflare's test keys need.
+func NewTurnstile(secret string, hosts ...string) *Turnstile {
 	return &Turnstile{
+		hosts:  hosts,
 		secret: secret,
 		URL:    "https://challenges.cloudflare.com/turnstile/v0/siteverify",
 		client: &http.Client{Timeout: 10 * time.Second},
@@ -51,7 +54,7 @@ func NewTurnstile(secret string) *Turnstile {
 }
 
 // Check sends only the token. Cloudflare can also take the visitor's address, but it doesn't
-// need it. Its widget settings say which websites may ask for tokens.
+// need it.
 func (t *Turnstile) Check(ctx context.Context, token string) error {
 	if token == "" || len(token) > maxToken {
 		return ErrFailed
@@ -68,13 +71,18 @@ func (t *Turnstile) Check(ctx context.Context, token string) error {
 	}
 	defer response.Body.Close()
 	var answer struct {
-		Success bool     `json:"success"`
-		Errors  []string `json:"error-codes"`
+		Success  bool     `json:"success"`
+		Hostname string   `json:"hostname"`
+		Errors   []string `json:"error-codes"`
 	}
 	if err := json.NewDecoder(io.LimitReader(response.Body, 64<<10)).Decode(&answer); err != nil {
 		return fmt.Errorf("ask Turnstile: status %d: %w", response.StatusCode, err)
 	}
 	if answer.Success {
+		// The widget's settings say this too, but they can be left too open.
+		if len(t.hosts) > 0 && !slices.Contains(t.hosts, answer.Hostname) {
+			return ErrFailed
+		}
 		return nil
 	}
 	// Anything else, such as a wrong secret key, is our mistake or Cloudflare's.

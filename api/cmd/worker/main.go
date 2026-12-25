@@ -19,8 +19,15 @@ import (
 	"github.com/sankitvarmora/pdf-image-workbench/api/internal/worker"
 )
 
+// maxFileBytes is the largest file that a tool can write. 20 files of 100 MB can be merged.
+const maxFileBytes = 3 << 30
+
 func main() {
 	if len(os.Args) == 2 && os.Args[1] == worker.RunToolArg {
+		if err := worker.LimitTool(maxFileBytes); err != nil {
+			slog.Error("limit tool", "error", err)
+			os.Exit(1)
+		}
 		os.Exit(worker.RunTool(tools.All()))
 	}
 	if err := run(); err != nil {
@@ -45,6 +52,9 @@ func run() error {
 	defer client.Close()
 	files, err := storage.NewS3(ctx, cfg.S3)
 	if err != nil {
+		return err
+	}
+	if err := files.CheckVersions(ctx); err != nil {
 		return err
 	}
 	var scanner scan.Scanner = scan.Off{}

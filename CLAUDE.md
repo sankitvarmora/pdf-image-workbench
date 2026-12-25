@@ -36,7 +36,8 @@ api/                  Go service
   internal/config/    Settings from the environment, and limits.json
   internal/httpx/     Router, middleware, handlers, error answers
   internal/jobs/      Job type, and its state, queue and rate limits in Redis
-  internal/worker/    Runs jobs, the tool's own process, the hourly deletion
+  internal/worker/    Runs jobs, and the tool's own process
+  internal/expiry/    Deletes files after an hour, from the API and the workers
   internal/tools/     One file per server tool, listed in `All`
   internal/storage/   S3-compatible storage and signed URLs
   internal/scan/      Virus scan hook, and ClamAV
@@ -79,6 +80,8 @@ web/
   lib/server-job.ts   Runs a tool on our server: upload, polling, download, cancel
   lib/worker-job.ts   Runs a tool's work in a Web Worker
   lib/pdf/            Opening, reading and writing PDFs, shared by the PDF tools
+  lib/pdf/active-content.ts Takes scripts and programs out of the PDFs we make
+  lib/security-headers.ts Content-Security-Policy and the other headers of every page
   lib/pdf/read-pdf.ts Page count and preview of a PDF, for `readFile`
   lib/image/read-image.ts Small preview of a picture, for `readFile`
   lib/image/image-size.ts Size of a picture from its header, without opening it
@@ -194,6 +197,14 @@ export function MergePdf() {
 - Don't add Umami's own script: it sends far more than we want.
 - The site has no cookie banner. So set no cookies, and save nothing on the device to recognize someone. `lib/cookie-free.test.ts` checks the web and Go code. If it fails, ask before changing its lists.
 
+### Security
+
+- The Content-Security-Policy refuses every address that isn't in `lib/security-headers.ts`. If a feature needs a new one, ask first: the list keeps our promise about files. The browser tests fail when a page needs an address that is refused.
+- A tool that writes a PDF from an upload must take out scripts: `removeActive` or `isActive` from `lib/pdf/active-content.ts` in the browser, `removeScripts` in Go.
+- Never show a file from a visitor as a page or put its text in as HTML. No SVG in `<img>`, `<object>` or `<iframe>`.
+- Keys for local use start with `local-`, so a public API refuses them.
+- Text from a tool or a program is as unsafe as the file it opened. Pass on only the codes in `internal/jobs/job.go`, and limit how much you read.
+
 ### Costs
 
 - Build a tool in the browser if it can run there. If it needs the server, say why in `docs/ARCHITECTURE.md` section 2.6.1.
@@ -226,7 +237,7 @@ export function MergePdf() {
 - Tests of real engines skip themselves where the programs aren't installed. Run them in the images: see `api/README.md`.
 - A job is reserved with `POST /jobs` before its files are sent. Put new limits in `reserve` in `create_job.go`, so nobody uploads a file that is then refused.
 - Every refusal needs a `detail` that says what happened and what to do, such as "Please wait a few minutes, then try again." Never show a status code.
-- A tool that opens a new kind of file must check it for abuse first: how much it unpacks to, how many pixels its pictures have (`pixelsOf`) and how many pages. Don't trust the sizes that the file gives. See `docs/ARCHITECTURE.md` section 9.1.
+- A tool that opens a new kind of file must check it for abuse first: how much it unpacks to, how many pixels its pictures have (`pixelsOf`) and how many pages. Don't trust the sizes that the file gives. See `docs/ARCHITECTURE.md` section 9.2 and 9.4.
 - Storage keys must start with `job.Prefix()`. The sweep reads the time in it to delete files, so a file with another key stays for ever.
 - Only the latest attempt of a job may change it. Change jobs through `jobs.Store`, never with other Redis commands.
 - After a change in `web/src/config/limits.ts`, run `npm run export-limits` in `web/`. A test fails if you forget.

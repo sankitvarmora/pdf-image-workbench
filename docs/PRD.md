@@ -317,7 +317,7 @@ The limits are the same for every visitor and every tool.
 | Logs | No file names or content in logs or analytics. IP addresses truncated. |
 | Law | Compliant with India's Digital Personal Data Protection Act 2023 and its Rules: consent notice in English and Hindi, a named grievance officer, data-principal rights (access, correction, erasure), breach notification. GDPR-ready for international users. |
 | Analytics and ads | Our own analytics, with no cookies and no visitor ID, so no cookie banner. Ads must not get access to file data. Third-party scripts are not loaded on the processing view, except the bot check when a server tool uploads. A strict CSP. |
-| Abuse | Server tools only, the same for everyone: limits per IP address and range, 3 jobs at a time per address, a queue limit, and an invisible bot check (Cloudflare Turnstile, nothing to solve). It protects the service from abuse and is not a usage quota. Every limit has a friendly message that says what to do. Details: `docs/ARCHITECTURE.md` §9.1. |
+| Abuse | Server tools only, the same for everyone: limits per IP address and range, 3 jobs at a time per address, a queue limit, and an invisible bot check (Cloudflare Turnstile, nothing to solve). It protects the service from abuse and is not a usage quota. Every limit has a friendly message that says what to do. Details: `docs/ARCHITECTURE.md` §9.4. |
 | Certifications | ISO 27001 roadmap (V2) for B2B sales; a public security page and a responsible disclosure email at MVP. |
 
 ### 8.4 Accessibility

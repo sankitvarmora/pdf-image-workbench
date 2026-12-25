@@ -46,35 +46,47 @@ func NewStore(client redis.UniversalClient, now func() time.Time) *Store {
 // Ping checks the connection.
 func (s *Store) Ping(ctx context.Context) error { return s.redis.Ping(ctx).Err() }
 
-// Saves a job if the visitor has fewer than ARGV[2] others that aren't finished. The set of a
-// visitor can hold finished jobs, which are taken out here.
+// Share is how many unfinished jobs a visitor, or a group of them, may have.
+type Share struct {
+	Key  string
+	Most int
+}
+
+// Saves a job if each of its two shares has room. KEYS[1] and KEYS[2] are their sets, and ARGV[1]
+// and ARGV[2] their limits. A set can hold finished jobs, which are taken out here. It returns
+// the number of the full share, or 0.
 var reserveScript = redis.NewScript(`
 local open = {reserved = true, uploading = true, queued = true, running = true}
-local count = 0
-for _, id in ipairs(redis.call('SMEMBERS', KEYS[1])) do
-  if open[redis.call('HGET', ARGV[1] .. id, 'status') or ''] then
-    count = count + 1
-  else
-    redis.call('SREM', KEYS[1], id)
+for share = 1, 2 do
+  local count = 0
+  for _, id in ipairs(redis.call('SMEMBERS', KEYS[share])) do
+    if open[redis.call('HGET', ARGV[3] .. id, 'status') or ''] then
+      count = count + 1
+    else
+      redis.call('SREM', KEYS[share], id)
+    end
   end
+  if count >= tonumber(ARGV[share]) then return share end
 end
-if count >= tonumber(ARGV[2]) then return 0 end
-redis.call('HSET', KEYS[2], unpack(ARGV, 6))
-redis.call('EXPIREAT', KEYS[2], ARGV[4])
-redis.call('SADD', KEYS[1], ARGV[3])
-redis.call('EXPIREAT', KEYS[1], ARGV[5])
-return 1`)
+redis.call('HSET', KEYS[3], unpack(ARGV, 7))
+redis.call('EXPIREAT', KEYS[3], ARGV[5])
+for share = 1, 2 do
+  redis.call('SADD', KEYS[share], ARGV[4])
+  redis.call('EXPIREAT', KEYS[share], ARGV[6])
+end
+return 0`)
 
-// Reserve saves a job whose files are still to come. It returns false when the visitor has
-// `most` jobs already that aren't finished. The job is forgotten if StartUpload doesn't come
-// within the time to start.
-func (s *Store) Reserve(ctx context.Context, job Job, visitor string, most int, toStart time.Duration) (bool, error) {
+// Reserve saves a job whose files are still to come. If the visitor or their range of addresses
+// has too many unfinished jobs, it saves nothing and returns the share that is full. The job is
+// forgotten if StartUpload doesn't come within the time to start.
+func (s *Store) Reserve(ctx context.Context, job Job, visitor, addresses Share, toStart time.Duration) (full *Share, err error) {
 	options := string(job.Options)
 	if options == "" {
 		options = "{}"
 	}
-	return reserveScript.Run(ctx, s.redis, []string{visitorPrefix + visitor, jobPrefix + job.ID},
-		jobPrefix, most, job.ID, s.now().Add(toStart).Unix(), job.ExpiresAt.Unix(),
+	keys := []string{visitorPrefix + visitor.Key, visitorPrefix + "range:" + addresses.Key, jobPrefix + job.ID}
+	number, err := reserveScript.Run(ctx, s.redis, keys,
+		visitor.Most, addresses.Most, jobPrefix, job.ID, s.now().Add(toStart).Unix(), job.ExpiresAt.Unix(),
 		"tool", job.Tool,
 		"queue", job.Queue,
 		"options", options,
@@ -84,7 +96,16 @@ func (s *Store) Reserve(ctx context.Context, job Job, visitor string, most int, 
 		"token", job.tokenHash,
 		"created", job.CreatedAt.Unix(),
 		"expires", job.ExpiresAt.Unix(),
-	).Bool()
+	).Int()
+	switch {
+	case err != nil:
+		return nil, err
+	case number == 1:
+		return &visitor, nil
+	case number == 2:
+		return &addresses, nil
+	}
+	return nil, nil
 }
 
 // Moves a job from one status to the next, and says when to forget it. With more keys, it also

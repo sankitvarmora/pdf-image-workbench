@@ -101,7 +101,7 @@ A job that fails later has `status: "failed"` and an `error` with a `code` and a
 
 ## Abuse protection
 
-The limits per address, per range and for the queue are in [.env.example](.env.example). What each one does is in [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md), section 9.1.
+The limits per address, per range and for the queue are in [.env.example](.env.example). What each one does is in [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md), section 9.4.
 
 The bot check is Cloudflare Turnstile. It is off until both keys are set:
 
@@ -109,7 +109,7 @@ The bot check is Cloudflare Turnstile. It is off until both keys are set:
 2. Set its site key as `NEXT_PUBLIC_TURNSTILE_SITE_KEY` when you build the website.
 3. Set its secret key as `TURNSTILE_SECRET_KEY` here. Never commit it.
 
-Set both or neither. With only the secret key, every upload is refused.
+Set both or neither. With only the secret key, every upload is refused. When `ALLOWED_ORIGINS` has a public website, the API doesn't start without this key, unless you set `BOT_CHECK=off`.
 
 To try it on your computer, use Cloudflare's test keys, which always pass: site key `1x00000000000000000000BB`, secret key `1x0000000000000000000000000000000AA`.
 
@@ -140,13 +140,15 @@ What the numbers mean and when they start again: [docs/ARCHITECTURE.md](../docs/
 Before production:
 
 - Set `TRUSTED_PROXIES`, or all visitors behind the load balancer share one address: 3 jobs at a time for everyone together.
-- Set both Turnstile keys. Without them, there is no bot check, and the API says so in its log when it starts.
+- Set both Turnstile keys, and list only our domain in the widget. The API checks the domain too, against `ALLOWED_ORIGINS`.
+- Don't use the keys in `docker-compose.yml`. Everyone can read them, and the API refuses to start with them.
 - Set `ADMIN_KEY` and the Telegram settings, or nobody hears of a costly day.
 - Leave out the `go` worker. It only runs `merge-pdf`, which is off.
 - Set `CLAMD_ADDR`. Without it, files aren't scanned.
 - Allow `GET` from the website in the bucket's CORS rules. The browser downloads results from there.
-- Set `ALLOWED_ORIGINS` here, and `NEXT_PUBLIC_API_URL` when you build the website.
-- Put a lifecycle rule on the bucket that deletes `jobs/` after 1 day. The worker deletes files after 1 hour, but only while one runs.
-- Turn off versioning on the bucket, or deleted files stay as old versions.
+- Set `ALLOWED_ORIGINS` here, and `NEXT_PUBLIC_API_URL` and `STORAGE_URL` when you build the website. `STORAGE_URL` is the address that download links start with.
+- Put a lifecycle rule on the bucket that deletes `jobs/` after 1 day. The API and the workers delete files after 1 hour, but only while one of them runs.
+- Turn off versioning on the bucket, or deleted files stay as old versions. Nothing starts while it is on, if the key may read that setting.
+- Watch the log for "files stayed longer than we promise".
 
 More about the design: [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md), sections 6 and 8.

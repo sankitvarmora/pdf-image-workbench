@@ -80,6 +80,8 @@ func runChild(ctx context.Context, dir string, request toolRequest, progress fun
 	switch {
 	case ctx.Err() != nil:
 		return context.Cause(ctx)
+	case last.Failure != nil && !last.Failure.Known():
+		return jobs.Failure{Code: jobs.CodeInternal}
 	case last.Failure != nil:
 		return *last.Failure
 	case !last.Done:

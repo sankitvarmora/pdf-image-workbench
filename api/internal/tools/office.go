@@ -213,14 +213,36 @@ func convert(ctx context.Context, task Task, extension, filter, to string) error
 	if err := os.Rename(task.Inputs[0], input); err != nil {
 		return err
 	}
+	profile := filepath.Join(dir, "profile")
+	if err := makeProfile(profile); err != nil {
+		return err
+	}
 	outDir := filepath.Join(dir, "converted")
 	_, runErr := runProgram(ctx, "soffice", "--headless", "--norestore", "--nologo",
 		// A new profile each time, so nothing stays from the job before.
-		"-env:UserInstallation=file://"+filepath.Join(dir, "profile"),
+		"-env:UserInstallation=file://"+profile,
 		"--infilter="+filter, "--convert-to", to, "--outdir", outDir, input)
 	err := os.Rename(filepath.Join(outDir, "document."+to), task.Output)
 	if errors.Is(err, os.ErrNotExist) {
 		return errors.Join(jobs.Failure{Code: jobs.CodeUnread, File: 1}, runErr)
 	}
 	return err
+}
+
+// officeSettings turns off what a file could make LibreOffice do. It runs in a sandbox and has
+// macros off for files it doesn't know, so this is only one more wall.
+const officeSettings = `<?xml version="1.0" encoding="UTF-8"?>
+<oor:items xmlns:oor="http://openoffice.org/2001/registry">
+<item oor:path="/org.openoffice.Office.Common/Security/Scripting"><prop oor:name="DisableMacrosExecution" oor:op="fuse"><value>true</value></prop></item>
+<item oor:path="/org.openoffice.Office.Common/Security/Scripting"><prop oor:name="MacroSecurityLevel" oor:op="fuse"><value>3</value></prop></item>
+<item oor:path="/org.openoffice.Office.Common/Security/Scripting"><prop oor:name="BlockUntrustedRefererLinks" oor:op="fuse"><value>true</value></prop></item>
+</oor:items>
+`
+
+func makeProfile(dir string) error {
+	user := filepath.Join(dir, "user")
+	if err := os.MkdirAll(user, 0o700); err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(user, "registrymodifications.xcu"), []byte(officeSettings), 0o600)
 }

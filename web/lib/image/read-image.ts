@@ -45,7 +45,9 @@ let lanes: PreviewLane[] | undefined;
  */
 export async function readImage(file: File): Promise<FileInfo> {
   const size = await readImageSize(file);
-  if (size && size.width * size.height > maxPixels) {
+  // Also stops SVG, which can hold scripts and links, and types whose size we can't check.
+  if (!size) throw new ToolError("Can't be read");
+  if (size.width * size.height > maxPixels) {
     throw new ToolError(`Over ${limits.maxMegapixels} megapixels`);
   }
   // Browsers other than Safari can't open HEIC, but tools can.

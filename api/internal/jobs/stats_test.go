@@ -15,8 +15,8 @@ func enqueue(t *testing.T, env *jobstest.Env, tool string) {
 	ctx := context.Background()
 	job, _ := jobs.New(tool, env.Now(), time.Hour)
 	job.Queue = "go"
-	if ok, err := env.Jobs.Reserve(ctx, job, "visitor", 100, time.Minute); !ok || err != nil {
-		t.Fatal(ok, err)
+	if full, err := env.Jobs.Reserve(ctx, job, jobs.Share{Key: "a", Most: 100}, jobs.Share{Key: "b", Most: 100}, time.Minute); full != nil || err != nil {
+		t.Fatal(full, err)
 	}
 	if err := env.Jobs.StartUpload(ctx, job, time.Minute); err != nil {
 		t.Fatal(err)
@@ -73,7 +73,7 @@ func TestDays(t *testing.T) {
 func TestReservedJobsAreNotCounted(t *testing.T) {
 	env := jobstest.New(t)
 	job, _ := jobs.New("ocr-pdf", env.Now(), time.Hour)
-	if _, err := env.Jobs.Reserve(context.Background(), job, "visitor", 1, time.Minute); err != nil {
+	if _, err := env.Jobs.Reserve(context.Background(), job, jobs.Share{Key: "a", Most: 1}, jobs.Share{Key: "b", Most: 1}, time.Minute); err != nil {
 		t.Fatal(err)
 	}
 	if _, days, err := env.Jobs.Days(context.Background()); err != nil || days[0].Jobs != 0 {

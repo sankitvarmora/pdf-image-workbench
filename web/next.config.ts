@@ -1,17 +1,23 @@
 import createMDX from '@next/mdx';
 import type { NextConfig } from 'next';
+import { securityHeaders } from './lib/security-headers';
 
 // How long browsers and CDNs keep the files in public/. Next.js already keeps its own files in
 // /_next/static for a year. Don't set `assetPrefix`: from another address, our Web Workers don't
 // start, and no tool works.
 const nextConfig: NextConfig = {
   cacheComponents: true,
+  poweredByHeader: false,
   experimental: {
     // The site has two root layouts, so app/global-not-found.tsx is the page for 404s.
     globalNotFound: true,
   },
   async headers() {
     return [
+      {
+        source: '/:path*',
+        headers: securityHeaders(process.env, process.env.NODE_ENV === 'development'),
+      },
       // PDF.js with its WASM files. The version is in the address, so they never change.
       {
         source: '/pdfjs/:version/:path*',

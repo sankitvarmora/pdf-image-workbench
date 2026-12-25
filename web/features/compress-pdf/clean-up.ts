@@ -10,6 +10,7 @@ import {
   type PDFContext,
   type PDFObject,
 } from 'pdf-lib';
+import { removeActive } from '@/lib/pdf/active-content';
 import { asArray, isName } from '@/lib/pdf/pdf-objects';
 import { isOutOfMemory } from '@/lib/pdf/read-bytes';
 
@@ -23,8 +24,14 @@ const textFilters: (PDFObject | undefined)[] = ['ASCII85Decode', 'ASCIIHexDecode
 const privateKey = PDFName.of('PieceInfo');
 const thumbnailKey = PDFName.of('Thumb');
 
-/** Deletes everything that nothing in the document uses, such as older versions of a page. */
+/**
+ * Deletes scripts, and everything that nothing in the document uses, such as older versions of
+ * a page.
+ */
 export function removeUnused(context: PDFContext) {
+  for (const [, object] of context.enumerateIndirectObjects()) {
+    removeActive(object instanceof PDFStream ? object.dict : object);
+  }
   const used = new Set<PDFRef>();
   // A list, not recursion: objects can form very long chains.
   const waiting: (PDFObject | undefined)[] = [context.trailerInfo.Root, context.trailerInfo.Info];

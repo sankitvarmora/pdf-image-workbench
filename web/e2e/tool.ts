@@ -14,11 +14,15 @@ interface Fixtures {
 }
 
 export const test = base.extend<Fixtures>({
-  // For every test: no script of the page may fail.
+  // For every test: no script of the page may fail, and nothing may need an address that our
+  // Content-Security-Policy refuses. See lib/security-headers.ts.
   noBrokenPage: [
     async ({ page }, run) => {
       const errors: string[] = [];
       page.on('pageerror', (error) => errors.push(error.message));
+      page.on('console', (message) => {
+        if (/Content Security Policy/i.test(message.text())) errors.push(message.text());
+      });
       await run();
       expect(errors, 'errors in the page').toEqual([]);
     },

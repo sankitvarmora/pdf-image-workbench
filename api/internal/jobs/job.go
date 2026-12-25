@@ -115,6 +115,17 @@ type Failure struct {
 
 func (f Failure) Error() string { return f.Code }
 
+// Known is false for a code that isn't ours. A tool that a bad file took over can send any text
+// as its code, which must not get into our log or our answers.
+func (f Failure) Known() bool {
+	switch f.Code {
+	case CodeDamaged, CodeLocked, CodePages, CodeVirus, CodeTimeout, CodeUnread, CodeNoText,
+		CodeHasText, CodePicture, CodeUnpacked, CodeInternal:
+		return f.File >= 0
+	}
+	return false
+}
+
 // The codes that a Failure can have.
 const (
 	CodeDamaged  = "file_damaged"

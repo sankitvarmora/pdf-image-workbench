@@ -6,27 +6,16 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/sankitvarmora/pdf-image-workbench/api/internal/jobs"
+	"github.com/sankitvarmora/pdf-image-workbench/api/internal/expiry"
 )
 
 const workDirPrefix = "papertuck-job-"
 
-// Sweep deletes every file of jobs that have expired. It goes by the time in the storage
-// key, so it also finds files of stopped uploads and of jobs that Redis has lost.
+// Sweep deletes every file of jobs that have expired, in the storage and on the local disk.
 func (w *Worker) Sweep(ctx context.Context) (int, error) {
 	now := w.Now()
 	w.sweepWorkDir(now)
-	keys, err := w.Storage.List(ctx, jobs.Root)
-	if err != nil {
-		return 0, err
-	}
-	var expired []string
-	for _, key := range keys {
-		if made, ok := jobs.KeyTime(key); ok && !now.Before(made.Add(w.FileTTL)) {
-			expired = append(expired, key)
-		}
-	}
-	return len(expired), w.Storage.Delete(ctx, expired)
+	return expiry.Sweep(ctx, w.Storage, now, w.FileTTL)
 }
 
 // sweepWorkDir deletes what a crashed worker left on the local disk. It goes by age,

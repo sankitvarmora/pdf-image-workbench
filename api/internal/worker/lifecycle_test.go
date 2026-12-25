@@ -73,6 +73,16 @@ func join(_ context.Context, task tools.Task) error {
 		return os.Symlink("/etc/passwd", task.Output)
 	case "pipe":
 		return syscall.Mkfifo(task.Output, 0o600)
+	case "lie":
+		return jobs.Failure{Code: "words from the file", File: 1}
+	case "huge":
+		// It takes no space on the disk.
+		file, err := os.Create(task.Output)
+		if err != nil {
+			return err
+		}
+		defer file.Close()
+		return file.Truncate(300 << 20)
 	case "crash":
 		os.Exit(3)
 	case "print-env":
@@ -110,7 +120,7 @@ func newService(t *testing.T) *service {
 	api := &httpx.Server{
 		Jobs: env.Jobs, Storage: files, Tools: testTools, Now: env.Now,
 		Limits: limits, FileTTL: time.Hour, LinkTTL: 15 * time.Minute,
-		UploadTimeout: time.Minute, MaxQueue: 100, MaxRunning: 100,
+		UploadTimeout: time.Minute, MaxQueue: 100, MaxRunning: 100, MaxRunningRange: 100, MaxUploads: 20,
 		JobRate: rate, RangeRate: rate, ReadRate: rate, Bots: botcheck.Off{},
 	}
 	return &service{
@@ -319,6 +329,8 @@ func TestFailedJobs(t *testing.T) {
 		{"tool crashes", joinOptions{Do: "crash"}, nil, jobs.CodeInternal, 0, "on our side"},
 		{"result is a link", joinOptions{Do: "link"}, nil, jobs.CodeInternal, 0, "on our side"},
 		{"result is a pipe", joinOptions{Do: "pipe"}, nil, jobs.CodeInternal, 0, "on our side"},
+		{"tool sends a message", joinOptions{Do: "lie"}, nil, jobs.CodeInternal, 0, "on our side"},
+		{"result is far too large", joinOptions{Do: "huge"}, nil, jobs.CodeUnpacked, 0, "unpacks to far more"},
 		{"tool never ends", joinOptions{WaitFor: never}, nil, jobs.CodeTimeout, 0, "took too long"},
 		{"virus", joinOptions{}, scan.ErrInfected, jobs.CodeVirus, 1, "looks unsafe"},
 	}

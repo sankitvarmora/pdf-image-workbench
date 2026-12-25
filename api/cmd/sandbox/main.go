@@ -8,7 +8,6 @@ import (
 	"net"
 	"os"
 	"path/filepath"
-	"syscall"
 
 	"github.com/sankitvarmora/pdf-image-workbench/api/internal/tools"
 	"github.com/sankitvarmora/pdf-image-workbench/api/internal/worker"
@@ -19,10 +18,8 @@ const maxFileBytes = 1 << 30
 
 func main() {
 	if len(os.Args) == 2 && os.Args[1] == worker.RunToolArg {
-		// A bad file can't make a program fill the disk.
-		limit := syscall.Rlimit{Cur: maxFileBytes, Max: maxFileBytes}
-		if err := syscall.Setrlimit(syscall.RLIMIT_FSIZE, &limit); err != nil {
-			slog.Error("limit file size", "error", err)
+		if err := worker.LimitTool(maxFileBytes); err != nil {
+			slog.Error("limit tool", "error", err)
 			os.Exit(1)
 		}
 		os.Exit(worker.RunTool(tools.All()))

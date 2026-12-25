@@ -2,10 +2,12 @@
 package httpx
 
 import (
+	"context"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/netip"
+	"sync"
 	"time"
 
 	"github.com/sankitvarmora/pdf-image-workbench/api/internal/botcheck"
@@ -14,10 +16,6 @@ import (
 	"github.com/sankitvarmora/pdf-image-workbench/api/internal/storage"
 	"github.com/sankitvarmora/pdf-image-workbench/api/internal/tools"
 )
-
-// maxUploads is how many uploads one server takes at the same time. Each keeps at most one
-// file on the local disk, so this also limits the disk space.
-const maxUploads = 20
 
 // Server has what the handlers need. Set every field up to AdminKey.
 type Server struct {
@@ -35,6 +33,11 @@ type Server struct {
 	MaxQueue int64
 	// MaxRunning is how many unfinished jobs one address may have.
 	MaxRunning int
+	// MaxRunningRange is the same for a range of addresses.
+	MaxRunningRange int
+	// MaxUploads is how many uploads this server takes at the same time. Each keeps at most one
+	// file on the local disk, so this also limits the disk space.
+	MaxUploads int
 	// JobRate is per address, RangeRate per range of addresses.
 	JobRate        config.Rate
 	RangeRate      config.Rate
@@ -51,11 +54,11 @@ type Server struct {
 
 // Handler returns the API's HTTP handler.
 func (s *Server) Handler() http.Handler {
-	uploads := make(chan struct{}, maxUploads)
+	uploads := make(chan struct{}, s.MaxUploads)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", handleHealth)
-	mux.HandleFunc("GET /readyz", s.handleReady)
+	mux.HandleFunc("GET /readyz", s.readiness())
 	mux.HandleFunc("POST /jobs", s.limitRate("jobs", s.JobRate, rateKey,
 		s.limitRate("ranges", s.RangeRate, rangeKey, s.handleCreateJob)))
 	read := func(next http.HandlerFunc) http.HandlerFunc {
@@ -76,12 +79,31 @@ func handleHealth(w http.ResponseWriter, _ *http.Request) {
 	_, _ = io.WriteString(w, `{"status":"ok"}`+"\n")
 }
 
-// handleReady also checks Redis, so a load balancer can leave out a server that lost it.
-func (s *Server) handleReady(w http.ResponseWriter, r *http.Request) {
-	if err := s.Jobs.Ping(r.Context()); err != nil {
-		slog.Error("not ready", "error", err)
-		writeProblem(w, problemUnavailable)
-		return
+// readiness also checks Redis, so a load balancer can leave out a server that lost it. It has no
+// rate limit, because load balancers ask often. So it asks Redis once a second at most.
+func (s *Server) readiness() http.HandlerFunc {
+	var (
+		mu      sync.Mutex
+		checked time.Time
+		lost    error
+	)
+	return func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		if s.Now().Sub(checked) >= time.Second {
+			// Not the visitor's context: others get this answer too.
+			ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 2*time.Second)
+			lost = s.Jobs.Ping(ctx)
+			cancel()
+			if checked = s.Now(); lost != nil {
+				slog.Error("not ready", "error", lost)
+			}
+		}
+		err := lost
+		mu.Unlock()
+		if err != nil {
+			writeProblem(w, problemUnavailable)
+			return
+		}
+		handleHealth(w, r)
 	}
-	handleHealth(w, r)
 }

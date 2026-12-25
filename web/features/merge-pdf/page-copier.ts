@@ -10,6 +10,7 @@ import {
   type PDFContext,
   type PDFObject,
 } from 'pdf-lib';
+import { isActive } from '@/lib/pdf/active-content';
 import { asNumber, isName, textKey, type MaybeObject } from '@/lib/pdf/pdf-objects';
 import { visibleBox, type SourcePage, type SourcePdf } from '@/lib/pdf/source-pdf';
 import { placeOnA4, placeX, placeY, type Placement } from './page-size';
@@ -17,7 +18,8 @@ import { placeOnA4, placeX, placeY, type Placement } from './page-size';
 // Parts of a file that mean nothing in another one. A page that isn't in the page tree was
 // deleted, so a leftover link must not bring it back.
 const leftBehind = ['Page', 'Pages', 'Catalog', 'StructTreeRoot', 'StructElem'];
-const skippedPageKeys = ['Parent', 'StructParents', 'B'].map((key) => PDFName.of(key));
+// `AA` holds what a page does when it opens, such as running a script.
+const skippedPageKeys = ['Parent', 'StructParents', 'B', 'AA'].map((key) => PDFName.of(key));
 
 export interface CopiedPage {
   ref: PDFRef;
@@ -110,6 +112,8 @@ export class PageCopier {
         // Points into the structure tree, which isn't copied.
       } else if (isSignature && key === PDFName.of('V')) {
         // A signature is only valid for the file it was made in. Its picture stays.
+      } else if (isActive(dict, key, value)) {
+        // Scripts and programs. See lib/pdf/active-content.ts.
       } else {
         result.set(key, this.copy(value));
       }

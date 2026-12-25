@@ -16,6 +16,7 @@ import (
 	"github.com/sankitvarmora/pdf-image-workbench/api/internal/alert"
 	"github.com/sankitvarmora/pdf-image-workbench/api/internal/botcheck"
 	"github.com/sankitvarmora/pdf-image-workbench/api/internal/config"
+	"github.com/sankitvarmora/pdf-image-workbench/api/internal/expiry"
 	"github.com/sankitvarmora/pdf-image-workbench/api/internal/httpx"
 	"github.com/sankitvarmora/pdf-image-workbench/api/internal/jobs"
 	"github.com/sankitvarmora/pdf-image-workbench/api/internal/storage"
@@ -48,11 +49,25 @@ func run() error {
 		return err
 	}
 
+	if err := files.CheckVersions(ctx); err != nil {
+		return err
+	}
+	// The workers do this too, but files must also go when none runs.
+	go expiry.Run(ctx, files, time.Now, cfg.FileTTL)
+
 	var bots botcheck.Checker = botcheck.Off{}
 	if cfg.TurnstileSecret != "" {
-		bots = botcheck.NewTurnstile(cfg.TurnstileSecret)
+		var hosts []string
+		if cfg.Public {
+			hosts = cfg.Hosts()
+		}
+		bots = botcheck.NewTurnstile(cfg.TurnstileSecret, hosts...)
 	} else {
 		slog.Warn("bot check is off, set TURNSTILE_SECRET_KEY to turn it on")
+	}
+
+	if cfg.Public && len(cfg.TrustedProxies) == 0 {
+		slog.Warn("TRUSTED_PROXIES is empty. Behind a proxy, all visitors share one rate limit")
 	}
 
 	offered := tools.All()
@@ -76,26 +91,28 @@ func run() error {
 	}
 
 	api := &httpx.Server{
-		Jobs:           store,
-		Storage:        files,
-		Bots:           bots,
-		Tools:          offered,
-		Now:            time.Now,
-		Limits:         cfg.Limits,
-		FileTTL:        cfg.FileTTL,
-		LinkTTL:        cfg.LinkTTL,
-		UploadTimeout:  cfg.UploadTimeout,
-		MaxQueue:       cfg.MaxQueue,
-		MaxRunning:     cfg.MaxRunning,
-		JobRate:        cfg.JobRate,
-		RangeRate:      cfg.RangeRate,
-		ReadRate:       cfg.ReadRate,
-		AllowedOrigins: cfg.AllowedOrigins,
-		TrustedProxies: cfg.TrustedProxies,
-		AdminKey:       cfg.AdminKey,
-		AlertJobs:      cfg.Alerts.JobsPerDay,
-		AlertAISpend:   cfg.Alerts.AISpendINR,
-		AlertsOn:       alertsOn,
+		Jobs:            store,
+		Storage:         files,
+		Bots:            bots,
+		Tools:           offered,
+		Now:             time.Now,
+		Limits:          cfg.Limits,
+		FileTTL:         cfg.FileTTL,
+		LinkTTL:         cfg.LinkTTL,
+		UploadTimeout:   cfg.UploadTimeout,
+		MaxQueue:        cfg.MaxQueue,
+		MaxRunning:      cfg.MaxRunning,
+		MaxRunningRange: cfg.MaxRunningRange,
+		MaxUploads:      cfg.MaxUploads,
+		JobRate:         cfg.JobRate,
+		RangeRate:       cfg.RangeRate,
+		ReadRate:        cfg.ReadRate,
+		AllowedOrigins:  cfg.AllowedOrigins,
+		TrustedProxies:  cfg.TrustedProxies,
+		AdminKey:        cfg.AdminKey,
+		AlertJobs:       cfg.Alerts.JobsPerDay,
+		AlertAISpend:    cfg.Alerts.AISpendINR,
+		AlertsOn:        alertsOn,
 	}
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
@@ -103,7 +120,11 @@ func run() error {
 		ReadHeaderTimeout: 5 * time.Second,
 		// An upload allows itself more time.
 		ReadTimeout: 30 * time.Second,
-		IdleTimeout: 2 * time.Minute,
+		// Long enough for an answer after a slow request.
+		WriteTimeout: time.Minute,
+		IdleTimeout:  2 * time.Minute,
+		// Our requests have a token and little else.
+		MaxHeaderBytes: 32 << 10,
 	}
 
 	serveErr := make(chan error, 1)

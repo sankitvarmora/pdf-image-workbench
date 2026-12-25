@@ -537,14 +537,35 @@ A tool error, a crash or a timeout ends the job, because it would only happen ag
 
 ## 9. Security essentials
 
-- Cloudflare WAF and rate limits in front of the API. The API has its own limits, in §9.1.
+- Cloudflare WAF and rate limits in front of the API. The API has its own limits, in §9.4.
 - Job tokens: random 256-bit values, stored hashed, useless once the job expires (1 h).
 - Secrets in the DO/GitHub secret stores; least-privilege Spaces keys (object read/write/delete on `jobs/` only).
 - Dependency and licence scanning in CI; container image scanning (Trivy, Apache-2.0).
 - HTML/URL → PDF: SSRF guard (§2.5).
 - ClamAV scan for server uploads (GPL-2.0, runs as a separate daemon; server-side only). It is on when `CLAMD_ADDR` is set. A file that can't be scanned isn't processed.
 
-### 9.1 Abuse protection
+### 9.1 Security headers
+
+`web/lib/security-headers.ts` makes the headers of every page. The Content-Security-Policy only allows our site, the API, the storage, and Cloudflare, the CDN and Umami when they are set. So the browser itself refuses to send a file anywhere else, and other sites can't show our pages in a frame. The browser tests fail when a page needs an address that the policy refuses.
+
+- `STORAGE_URL` must be set in the build when the API isn't local. The build stops without it.
+- Scripts written into a page are allowed (`'unsafe-inline'`), because Next.js puts them in its static pages. A nonce would need every page to be made again for each visitor. We never put a visitor's text into a page as HTML.
+- HSTS is on for a year, for the site's own host only. Don't add `includeSubDomains` until every subdomain has HTTPS.
+- If a tool needs the camera, allow it in `Permissions-Policy`.
+
+### 9.2 What a bad file can do
+
+- **Names:** the server never reads the name of an upload. Files in the storage and on the disk have random ids and numbers.
+- **Scripts in PDFs:** the files we make have no scripts, no links that start a program, and nothing that runs when they open. Merge and Compress keep the scripts of fillable forms, which add up totals. If Compress can't make a file smaller, it gives back the person's own file as it was. OCR takes all scripts out.
+- **SVG:** no tool takes it. The picture preview refuses it, with every type whose size we can't read first.
+- **Office files:** LibreOffice runs with macros off and without loading linked files, in a sandbox without a network.
+- **A tool that a file took over:** it runs without our keys, can't write a file over 1 GB (3 GB for the `go` engine), leaves no memory dump, and can't put its own text into our log or answers. Its result must be a plain file.
+
+### 9.3 A public service won't start with unsafe settings
+
+When `ALLOWED_ORIGINS` has a website that isn't on localhost, the API refuses to start with a website without HTTPS, with a local key from `docker-compose.yml`, with one of Cloudflare's test keys, or without a Turnstile key. `BOT_CHECK=off` allows the last one. No service starts with a bucket that keeps old versions of deleted files.
+
+### 9.4 Abuse protection
 
 Only for tools on our server, and the same for everyone. Tools in the browser cost us nothing, so they only have the limits in §1.2.
 
@@ -553,19 +574,22 @@ Only for tools on our server, and the same for everyone. Tools in the browser co
 | New jobs per IP address (IPv6 by /64) | 60 in 10 min | `RATE_LIMIT_JOBS` |
 | New jobs per IP range (IPv4 /24, IPv6 /48) | 300 in 10 min | `RATE_LIMIT_RANGE` |
 | Unfinished jobs per IP address, from the upload until they are done | 3 | `MAX_RUNNING_JOBS` |
-| Waiting jobs in all queues together | 500 | `MAX_QUEUE` |
-| Uploads at the same time, per API server | 20 | none |
+| The same per IP range, so nobody with many addresses fills the queue | 15 | `MAX_RUNNING_JOBS_RANGE` |
+| Waiting jobs in all queues together, checked again when the upload starts | 500 | `MAX_QUEUE` |
+| Uploads at the same time, per API server | 20 | `MAX_UPLOADS` |
 | Time for an upload | 1 min, plus 1 s for each 16 KB, 15 min at most | `UPLOAD_TIMEOUT` |
 | Bot check: Cloudflare Turnstile, invisible | Off without keys | `TURNSTILE_SECRET_KEY` |
 
 - **Before the upload:** the page first sends only the tool, the options and the size of each file. Everything in the table, and the file limits, is checked then.
-- **Turnstile:** its script comes from Cloudflare, which allows no other address. This is the one script we don't host. It loads when an upload to our server starts, never for a tool in the browser, and it gets no file or file name. We send Cloudflare only its token to check, not the visitor's address, but Cloudflare sees that address when the browser loads the script. The note on each server tool says so, and the privacy policy must too. If Cloudflare can't be reached, uploads stop.
+- **Turnstile:** its script comes from Cloudflare, which allows no other address. This is the one script we don't host. It loads when an upload to our server starts, never for a tool in the browser, and it gets no file or file name. We send Cloudflare only its token to check, not the visitor's address, but Cloudflare sees that address when the browser loads the script. The note on each server tool says so, and the privacy policy must too. If Cloudflare can't be reached, uploads stop. The API also checks which website a token comes from.
 - **ZIP bombs:** an Office file may unpack to 600 MB and 20,000 parts. It is unpacked once to count, because the sizes in a ZIP can lie. PDF streams that hold objects are limited by pdfcpu.
 - **Huge pictures:** the size is read from the picture's header, before anything opens it. Not read: JPEG 2000 and JBIG2 inside a PDF (the size that the PDF gives still counts), EMF, WMF, and pictures in Office files from before 2007. For those, the sandbox's limits on memory and time have to do.
+- **Results:** a result may be 200 MB more than twice its files, and a program may print 64 MB of text. More stops the job.
 - **Thousands of pages:** pages are counted one by one, because the total in a PDF can lie.
 - **What we keep:** Redis has the address with a count until its window ends (10 min at most), and with the random ids of its jobs until an hour after the last one was made. It is never in a log or in the job itself.
 - Many people on an Indian mobile network can share one IPv4 address, and so these limits. Watch how often `too_many_jobs` comes, and raise `MAX_RUNNING_JOBS` if it stops real visitors.
 - Set `TRUSTED_PROXIES` in production, or all visitors behind the load balancer share one address.
+- **What is left:** someone with addresses in many ranges can still fill a queue, most easily the one for OCR with its 20 places. Turnstile and Cloudflare's own rate limits are what stop that.
 
 ---
 
@@ -651,7 +675,7 @@ Vercel's own CDN follows these headers without any setup. To take the large file
 
 - **One key, no login.** The API compares `ADMIN_KEY` with the `Authorization` header, and allows 20 tries a minute from one address. Without the setting, the endpoint answers 404. The browser keeps the key only in memory, so you type it again on each visit. It is never in an address or a log.
 - **Numbers only.** Counts per day and tool. No jobs, files or visitors.
-- **Alerts** go to one Telegram chat, when a day reaches `ALERT_JOBS_PER_DAY` or a month reaches `ALERT_AI_SPEND_INR`. The API checks every minute, sends one message a day (one a month for AI), and tries again if it couldn't send. An alert stops nothing: `MAX_QUEUE` and the limits in §9.1 do that.
+- **Alerts** go to one Telegram chat, when a day reaches `ALERT_JOBS_PER_DAY` or a month reaches `ALERT_AI_SPEND_INR`. The API checks every minute, sends one message a day (one a month for AI), and tries again if it couldn't send. An alert stops nothing: `MAX_QUEUE` and the limits in §9.4 do that.
 - **Days start at midnight in India.**
 - **The counts live in Redis, which keeps nothing on disk** (§8.2). After a restart they begin again at 0, and the page says since when it counts. We don't turn on saving, because the same Redis holds visitors' addresses for the rate limits.
 - **AI spend is always ₹0 now**, because no tool uses a paid AI service (D9). `Store.AddAISpend` is where a cost would be recorded. Before that is ever used, keep the sums in a database, or a restart loses them.

@@ -22,7 +22,10 @@ export default defineConfig({
     launchOptions: { executablePath: process.env.CHROME_PATH },
   },
   projects: [
-    { name: 'browser', testMatch: ['merge-pdf.spec.ts', 'compress-pdf.spec.ts'] },
+    {
+      name: 'browser',
+      testMatch: ['merge-pdf.spec.ts', 'compress-pdf.spec.ts', 'security.spec.ts'],
+    },
     // These need the API and its engines too.
     {
       name: 'server',

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"mime"
 	"net/url"
 	"strings"
@@ -71,6 +72,28 @@ func NewS3(ctx context.Context, cfg config.S3) (*S3, error) {
 		}
 	}
 	return &S3{client: client, signer: signer, bucket: cfg.Bucket}, nil
+}
+
+// KeepsOldVersions reports whether the bucket keeps a copy of every file that we delete.
+func (s *S3) KeepsOldVersions(ctx context.Context) (bool, error) {
+	settings, err := s.client.GetBucketVersioning(ctx, s.bucket)
+	return settings.Enabled(), err
+}
+
+// CheckVersions stops a service that would break the promise to delete files. Not every service
+// or key can answer, so then it only says so.
+func (s *S3) CheckVersions(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	keeps, err := s.KeepsOldVersions(ctx)
+	if err != nil {
+		slog.Warn("can't check that the bucket keeps no old versions of deleted files", "error", err)
+		return nil
+	}
+	if keeps {
+		return errors.New("the bucket has versioning on, so deleted files stay. Turn it off")
+	}
+	return nil
 }
 
 func newClient(cfg config.S3, endpoint string) (*minio.Client, error) {

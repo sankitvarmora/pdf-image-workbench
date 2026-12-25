@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"mime/multipart"
 	"net/http"
@@ -39,7 +40,7 @@ func newTestAPI(t *testing.T) testAPI {
 		Jobs: env.Jobs, Storage: files, Tools: tools.All(), Now: env.Now,
 		Limits:  config.Limits{MaxFileMB: 1, MaxFiles: 3, MaxPages: 10, MaxMegapixels: 100},
 		FileTTL: time.Hour, LinkTTL: 15 * time.Minute, UploadTimeout: time.Minute, MaxQueue: 5,
-		MaxRunning:     100,
+		MaxRunning: 100, MaxRunningRange: 100, MaxUploads: 20,
 		Bots:           botcheck.Off{},
 		RangeRate:      config.Rate{Count: 1000, Window: 10 * time.Minute},
 		JobRate:        config.Rate{Count: 100, Window: 10 * time.Minute},
@@ -333,6 +334,36 @@ func TestRunningJobs(t *testing.T) {
 	}
 }
 
+// One owner often has many addresses next to each other.
+func TestRunningJobsInARange(t *testing.T) {
+	api := newTestAPI(t)
+	api.MaxRunningRange = 2
+	for address, want := range map[string]int{"203.0.113.%d:1": 429, "[2001:db8:1:%d::1]:1": 429, "198.51.%d.1:1": 201} {
+		for i := 1; i <= 3; i++ {
+			request := twoPDFs()
+			request.RemoteAddr = fmt.Sprintf(address, i)
+			response, body := api.send(request)
+			if i < 3 && response.Code != 201 || i == 3 && response.Code != want {
+				t.Errorf("%s: answer = %d %v", request.RemoteAddr, response.Code, body)
+			}
+			if response.Code == 429 && !strings.Contains(body["detail"].(string), "2 jobs") {
+				t.Errorf("detail = %v", body["detail"])
+			}
+		}
+	}
+}
+
+// Reserving costs nothing, so many can do it while the queue has room for one more.
+func TestQueueFillsAfterReserving(t *testing.T) {
+	api := newTestAPI(t)
+	id, token := api.reserve(t)
+	for range api.MaxQueue {
+		api.create(t)
+	}
+	response, body := api.send(upload(id, token, pdf, pdf))
+	wantProblem(t, response, body, 503, "busy")
+}
+
 type fakeBots struct{ err error }
 
 func (f fakeBots) Check(_ context.Context, token string) error {
@@ -475,6 +506,39 @@ func TestOrigins(t *testing.T) {
 		if got := response.Header().Get("Access-Control-Allow-Origin"); got != tt.want {
 			t.Errorf("%s: allowed %q, want %q", tt.origin, got, tt.want)
 		}
+	}
+}
+
+func TestSecurityHeaders(t *testing.T) {
+	api := newTestAPI(t)
+	for _, path := range []string{"/healthz", "/nothing-here"} {
+		response, _ := api.send(httptest.NewRequest(http.MethodGet, path, nil))
+		for name, want := range map[string]string{
+			"X-Content-Type-Options": "nosniff", "Cache-Control": "no-store",
+			"Content-Security-Policy": "default-src 'none'", "Strict-Transport-Security": "max-age=",
+		} {
+			if got := response.Header().Get(name); !strings.Contains(got, want) {
+				t.Errorf("%s: %s = %q, want %q", path, name, got, want)
+			}
+		}
+	}
+}
+
+// Anyone can ask as often as they like, so most answers must not reach Redis.
+func TestReadinessAsksRedisOnceASecond(t *testing.T) {
+	api := newTestAPI(t)
+	handler := api.Handler()
+	ask := func() int {
+		recorder := httptest.NewRecorder()
+		handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/readyz", nil))
+		return recorder.Code
+	}
+	before := ask()
+	api.env.Redis.SetError("down")
+	cached := ask()
+	api.env.Advance(time.Second)
+	if after := ask(); before != 200 || cached != 200 || after != 503 {
+		t.Errorf("answers = %d, %d, %d, want 200, 200, 503", before, cached, after)
 	}
 }
 

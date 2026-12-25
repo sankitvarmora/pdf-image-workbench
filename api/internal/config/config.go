@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"net/netip"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -83,8 +84,13 @@ type Config struct {
 	LinkTTL        time.Duration
 	MaxQueue       int64
 	MaxRunning     int
+	// MaxRunningRange is for a range of addresses together.
+	MaxRunningRange int
+	MaxUploads      int
 	// TurnstileSecret turns the bot check on.
 	TurnstileSecret string
+	// Public is true when a website on the internet may call the API.
+	Public bool
 	// AdminKey opens the status page. Without it, there is none.
 	AdminKey string
 	Alerts   Alerts
@@ -98,6 +104,17 @@ type Config struct {
 	ScanAddr    string
 	Engine      string
 	Sandbox     string
+}
+
+// Hosts are those of the websites that may call the API.
+func (c Config) Hosts() []string {
+	var hosts []string
+	for _, origin := range c.AllowedOrigins {
+		if address, err := url.Parse(origin); err == nil {
+			hosts = append(hosts, address.Hostname())
+		}
+	}
+	return hosts
 }
 
 // Load reads the environment and reports every problem at once.
@@ -124,6 +141,8 @@ func Load() (Config, error) {
 		LinkTTL:         r.duration("DOWNLOAD_LINK_TTL", 15*time.Minute),
 		MaxQueue:        int64(r.number("MAX_QUEUE", 500)),
 		MaxRunning:      r.number("MAX_RUNNING_JOBS", 3),
+		MaxRunningRange: r.number("MAX_RUNNING_JOBS_RANGE", 15),
+		MaxUploads:      r.number("MAX_UPLOADS", 20),
 		TurnstileSecret: r.text("TURNSTILE_SECRET_KEY", ""),
 		AdminKey:        r.text("ADMIN_KEY", ""),
 		Alerts: Alerts{
@@ -162,10 +181,51 @@ func Load() (Config, error) {
 	if (cfg.Alerts.TelegramToken == "") != (cfg.Alerts.TelegramChat == "") {
 		r.fail("TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID", errors.New("set both or neither"))
 	}
+	for _, origin := range cfg.AllowedOrigins {
+		address, err := url.Parse(origin)
+		if err != nil || address.Host == "" || origin != address.Scheme+"://"+address.Host {
+			r.fail("ALLOWED_ORIGINS", errors.New("use the form https://example.com, without a path"))
+			continue
+		}
+		if !isLocal(address.Hostname()) {
+			cfg.Public = true
+			if address.Scheme != "https" {
+				r.fail("ALLOWED_ORIGINS", errors.New("a public website must use https"))
+			}
+		}
+	}
+	if cfg.Public {
+		r.checkPublic(cfg)
+	}
 	return cfg, errors.Join(r.problems...)
 }
 
 const minAdminKey = 32
+
+// checkPublic refuses to start a service on the internet that anyone could abuse. The local keys
+// are in docker-compose.yml, which everyone can read.
+func (r *reader) checkPublic(cfg Config) {
+	local := errors.New("is the value for local use, which is public. Make your own")
+	if strings.HasPrefix(cfg.AdminKey, "local-") {
+		r.fail("ADMIN_KEY", local)
+	}
+	if strings.HasPrefix(cfg.S3.SecretKey, "local-") {
+		r.fail("S3_SECRET_KEY", local)
+	}
+	botCheck := r.text("BOT_CHECK", "on")
+	switch {
+	case cfg.TurnstileSecret == "" && botCheck != "off":
+		r.fail("TURNSTILE_SECRET_KEY", errors.New("is missing. To go without a bot check, set BOT_CHECK=off"))
+	// Cloudflare's test keys, which pass everyone or nobody.
+	case len(cfg.TurnstileSecret) > 4 && cfg.TurnstileSecret[1:4] == "x00":
+		r.fail("TURNSTILE_SECRET_KEY", errors.New("is a test key"))
+	}
+}
+
+func isLocal(host string) bool {
+	address, err := netip.ParseAddr(host)
+	return host == "localhost" || err == nil && address.IsLoopback()
+}
 
 type reader struct{ problems []error }
 

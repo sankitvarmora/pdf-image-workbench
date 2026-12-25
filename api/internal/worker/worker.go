@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/sankitvarmora/pdf-image-workbench/api/internal/config"
+	"github.com/sankitvarmora/pdf-image-workbench/api/internal/expiry"
 	"github.com/sankitvarmora/pdf-image-workbench/api/internal/jobs"
 	"github.com/sankitvarmora/pdf-image-workbench/api/internal/scan"
 	"github.com/sankitvarmora/pdf-image-workbench/api/internal/storage"
@@ -25,11 +26,12 @@ const (
 	// A worker that doesn't report for this long has lost its job.
 	lease        = 30 * time.Second
 	pollInterval = 500 * time.Millisecond
-	sweepEvery   = time.Minute
 	// How long running jobs may go on after the worker is told to stop.
 	stopGrace = 20 * time.Second
 	// How long the last steps of a job may take, such as saving its result.
 	cleanupTime = 10 * time.Second
+	// How much larger than twice its files a result may be, in bytes.
+	spareResult = 200 << 20
 )
 
 var errTimeout = errors.New("job timed out")
@@ -78,7 +80,7 @@ func (w *Worker) Run(ctx context.Context) {
 		})
 	})
 	group.Go(func() {
-		every(ctx, sweepEvery, func() {
+		every(ctx, expiry.Every, func() {
 			if deleted, err := w.Sweep(ctx); err != nil && ctx.Err() == nil {
 				slog.Error("delete expired files", "error", err)
 			} else if deleted > 0 {
@@ -276,6 +278,11 @@ func (w *Worker) save(ctx context.Context, job jobs.Job, tool tools.Tool, dir st
 	}
 	if !info.Mode().IsRegular() {
 		return jobs.Failure{Code: jobs.CodeInternal}
+	}
+	// Results are about as large as their files. This stops a small bad file from filling the
+	// storage, and the visitor's phone.
+	if info.Size() > 2*job.Bytes+spareResult {
+		return jobs.Failure{Code: jobs.CodeUnpacked}
 	}
 	_, contentType := tool.Output(job.Options)
 	return w.Storage.Put(ctx, job.OutputKey(), file, info.Size(), contentType)

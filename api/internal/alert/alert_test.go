@@ -18,7 +18,7 @@ import (
 func addJob(t *testing.T, env *jobstest.Env, tool string) {
 	t.Helper()
 	job, _ := jobs.New(tool, env.Now(), time.Hour)
-	_, err := env.Jobs.Reserve(t.Context(), job, "visitor", 100, time.Minute)
+	_, err := env.Jobs.Reserve(t.Context(), job, jobs.Share{Key: "a", Most: 100}, jobs.Share{Key: "b", Most: 100}, time.Minute)
 	if err := errors.Join(err, env.Jobs.StartUpload(t.Context(), job, time.Minute), env.Jobs.Enqueue(t.Context(), job)); err != nil {
 		t.Fatal(err)
 	}

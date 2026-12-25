@@ -54,6 +54,18 @@ func TestTurnstile(t *testing.T) {
 		})
 	}
 
+	for host, want := range map[string]error{"papertuck.example": nil, "other.example": ErrFailed, "": ErrFailed} {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = io.WriteString(w, `{"success":true,"hostname":"`+host+`"}`)
+		}))
+		turnstile := NewTurnstile("key", "papertuck.example")
+		turnstile.URL = server.URL
+		if err := turnstile.Check(context.Background(), "token"); !errors.Is(err, want) {
+			t.Errorf("token from %q: %v, want %v", host, err, want)
+		}
+		server.Close()
+	}
+
 	server := httptest.NewServer(nil)
 	server.Close()
 	turnstile := NewTurnstile("key")

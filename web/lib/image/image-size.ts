@@ -11,13 +11,17 @@ const headBytes = 1024 * 1024;
  * kilobytes can hold a picture that fills all memory. Undefined when it can't tell.
  */
 export async function readImageSize(file: Blob): Promise<ImageSize | undefined> {
-  const view = new DataView(await file.slice(0, headBytes).arrayBuffer());
-  try {
-    return sizeOf(view);
-  } catch {
-    // The file ends too early.
-    return undefined;
-  }
+  const read = async (part: Blob) => {
+    try {
+      return sizeOf(new DataView(await part.arrayBuffer()));
+    } catch {
+      // It ends too early.
+      return undefined;
+    }
+  };
+  const size = await read(file.slice(0, headBytes));
+  // Some phones save a second picture or a depth map before the size.
+  return size ?? (file.size > headBytes ? read(file) : undefined);
 }
 
 function sizeOf(view: DataView): ImageSize | undefined {
