@@ -87,17 +87,23 @@ func (s *Store) Reserve(ctx context.Context, job Job, visitor string, most int, 
 	).Bool()
 }
 
-// Moves a job from one status to the next, and says when to forget it.
+// Moves a job from one status to the next, and says when to forget it. With more keys, it also
+// puts the job in its queue and counts it.
 var advanceScript = redis.NewScript(`
 if redis.call('HGET', KEYS[1], 'status') ~= ARGV[1] then return 0 end
 redis.call('HSET', KEYS[1], 'status', ARGV[2])
 redis.call('EXPIREAT', KEYS[1], ARGV[3])
-if KEYS[2] then redis.call('RPUSH', KEYS[2], ARGV[4]) end
+if KEYS[2] then
+  redis.call('RPUSH', KEYS[2], ARGV[4])
+  redis.call('HINCRBY', KEYS[3], redis.call('HGET', KEYS[1], 'tool'), 1)
+  redis.call('EXPIRE', KEYS[3], ARGV[6])
+  redis.call('SET', KEYS[4], ARGV[5], 'NX')
+end
 return 1`)
 
 func (s *Store) advance(ctx context.Context, from, to Status, forget time.Time, id string, keys ...string) error {
 	changed, err := advanceScript.Run(ctx, s.redis, append([]string{jobPrefix + id}, keys...),
-		string(from), string(to), forget.Unix(), id).Bool()
+		string(from), string(to), forget.Unix(), id, s.now().Unix(), int(keepDay.Seconds())).Bool()
 	if err == nil && !changed {
 		return ErrNotFound
 	}
@@ -113,7 +119,8 @@ func (s *Store) StartUpload(ctx context.Context, job Job, limit time.Duration) e
 // Enqueue puts an uploaded job at the end of its queue. It returns ErrNotFound when the job
 // was deleted during the upload.
 func (s *Store) Enqueue(ctx context.Context, job Job) error {
-	return s.advance(ctx, Uploading, Queued, job.ExpiresAt, job.ID, queuePrefix+job.Queue)
+	return s.advance(ctx, Uploading, Queued, job.ExpiresAt, job.ID,
+		queuePrefix+job.Queue, dayPrefix+dayOf(s.now()), sinceKey)
 }
 
 // Get reads a job.

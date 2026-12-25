@@ -1,11 +1,35 @@
 import createMDX from '@next/mdx';
 import type { NextConfig } from 'next';
 
+// How long browsers and CDNs keep the files in public/. Next.js already keeps its own files in
+// /_next/static for a year. Don't set `assetPrefix`: from another address, our Web Workers don't
+// start, and no tool works.
 const nextConfig: NextConfig = {
   cacheComponents: true,
   experimental: {
     // The site has two root layouts, so app/global-not-found.tsx is the page for 404s.
     globalNotFound: true,
+  },
+  async headers() {
+    return [
+      // PDF.js with its WASM files. The version is in the address, so they never change.
+      {
+        source: '/pdfjs/:version/:path*',
+        headers: [
+          { key: 'Cache-Control', value: 'public, max-age=31536000, immutable' },
+          // For NEXT_PUBLIC_ASSETS_URL, which serves them from another address.
+          { key: 'Access-Control-Allow-Origin', value: '*' },
+          { key: 'Cross-Origin-Resource-Policy', value: 'cross-origin' },
+        ],
+      },
+      // Their names stay the same when they change, so browsers and CDNs ask again after a day.
+      {
+        source: '/:folder(og|samples)/:path*',
+        headers: [
+          { key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' },
+        ],
+      },
+    ];
   },
   async redirects() {
     return [

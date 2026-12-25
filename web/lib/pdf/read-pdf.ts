@@ -9,13 +9,16 @@ type PdfDocument = Awaited<ReturnType<PdfJs['getDocument']>['promise']>;
 /** Twice the size on the page, so it's sharp on phones. */
 const preview = { width: 400, height: 300, timeout: 10_000 };
 
+/** The address of our CDN. Without one, the site serves the files itself. */
+const cdn = process.env.NEXT_PUBLIC_ASSETS_URL ?? '';
+
 let engine: Promise<{ pdfjs: PdfJs; worker: InstanceType<PdfJs['PDFWorker']>; assets: string }>;
 let queue: Promise<unknown> = Promise.resolve();
 
 function loadEngine() {
   engine ??= import('pdfjs-dist/legacy/build/pdf.mjs').then((pdfjs) => {
     // Put there by scripts/copy-pdfjs.mjs.
-    const assets = `/pdfjs/${pdfjs.version}/`;
+    const assets = `${cdn}/pdfjs/${pdfjs.version}/`;
     pdfjs.GlobalWorkerOptions.workerSrc = `${assets}pdf.worker.min.mjs`;
     // Draws in a worker too, where the browser can. It frees its memory after each file.
     pdfjs.GlobalWorkerOptions.rendererSrc = `${assets}pdf.renderer.min.mjs`;

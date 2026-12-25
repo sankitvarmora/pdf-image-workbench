@@ -54,6 +54,16 @@ type S3 struct {
 	CreateBucket   bool
 }
 
+// Alerts says when to send a message to the site's owner, and where.
+type Alerts struct {
+	TelegramToken string
+	TelegramChat  string
+	// JobsPerDay is for all server tools together.
+	JobsPerDay int64
+	// AISpendINR is in rupees a month.
+	AISpendINR int64
+}
+
 // Config is used by both the API and the worker.
 type Config struct {
 	Limits   Limits
@@ -75,6 +85,11 @@ type Config struct {
 	MaxRunning     int
 	// TurnstileSecret turns the bot check on.
 	TurnstileSecret string
+	// AdminKey opens the status page. Without it, there is none.
+	AdminKey string
+	Alerts   Alerts
+	// ServerMerge offers merge-pdf here too. The website doesn't use it.
+	ServerMerge bool
 
 	// Worker only.
 	JobTimeout  time.Duration
@@ -110,12 +125,20 @@ func Load() (Config, error) {
 		MaxQueue:        int64(r.number("MAX_QUEUE", 500)),
 		MaxRunning:      r.number("MAX_RUNNING_JOBS", 3),
 		TurnstileSecret: r.text("TURNSTILE_SECRET_KEY", ""),
-		JobTimeout:      r.duration("JOB_TIMEOUT", 2*time.Minute),
-		Concurrency:     r.number("WORKER_CONCURRENCY", 2),
-		WorkDir:         r.text("WORK_DIR", os.TempDir()),
-		ScanAddr:        r.text("CLAMD_ADDR", ""),
-		Engine:          r.text("WORKER_ENGINE", "go"),
-		Sandbox:         r.text("SANDBOX_SOCKET", ""),
+		AdminKey:        r.text("ADMIN_KEY", ""),
+		Alerts: Alerts{
+			TelegramToken: r.text("TELEGRAM_BOT_TOKEN", ""),
+			TelegramChat:  r.text("TELEGRAM_CHAT_ID", ""),
+			JobsPerDay:    int64(r.number("ALERT_JOBS_PER_DAY", 1000)),
+			AISpendINR:    int64(r.number("ALERT_AI_SPEND_INR", 500)),
+		},
+		ServerMerge: r.text("SERVER_MERGE_PDF", "false") == "true",
+		JobTimeout:  r.duration("JOB_TIMEOUT", 2*time.Minute),
+		Concurrency: r.number("WORKER_CONCURRENCY", 2),
+		WorkDir:     r.text("WORK_DIR", os.TempDir()),
+		ScanAddr:    r.text("CLAMD_ADDR", ""),
+		Engine:      r.text("WORKER_ENGINE", "go"),
+		Sandbox:     r.text("SANDBOX_SOCKET", ""),
 	}
 	cfg.S3.PublicEndpoint = r.text("S3_PUBLIC_ENDPOINT", cfg.S3.Endpoint)
 	for _, text := range r.list("TRUSTED_PROXIES", "") {
@@ -132,8 +155,17 @@ func Load() (Config, error) {
 	if cfg.FileTTL > time.Hour {
 		r.fail("FILE_TTL", errors.New("files must be deleted within 1 hour"))
 	}
+	// Long enough that nobody can guess it.
+	if cfg.AdminKey != "" && len(cfg.AdminKey) < minAdminKey {
+		r.fail("ADMIN_KEY", fmt.Errorf("must have %d characters or more", minAdminKey))
+	}
+	if (cfg.Alerts.TelegramToken == "") != (cfg.Alerts.TelegramChat == "") {
+		r.fail("TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID", errors.New("set both or neither"))
+	}
 	return cfg, errors.Join(r.problems...)
 }
+
+const minAdminKey = 32
 
 type reader struct{ problems []error }
 

@@ -40,6 +40,7 @@ api/                  Go service
   internal/tools/     One file per server tool, listed in `All`
   internal/storage/   S3-compatible storage and signed URLs
   internal/scan/      Virus scan hook, and ClamAV
+  internal/alert/     Telegram messages when a day or month gets costly
   internal/botcheck/  Bot check hook, and Cloudflare Turnstile
   docker-compose.yml  API, worker, Valkey, storage and ClamAV for local use
 analytics/            Umami, which counts how tools are used, for local use and hosting
@@ -51,6 +52,7 @@ web/
   app/sitemap.ts, app/robots.ts  For search engines
   components/ui/      shadcn/ui primitives, restyled with our tokens
   app/(en)/[slug]/    "Not ready yet" page for planned tools and unbuilt site pages
+  app/(en)/admin/     Status page for the owner, opened with the API's ADMIN_KEY
   app/(en)/dev/components/ Gallery of every component state (development only)
   app/(en)/dev/tool-page/  Dummy tool that shows the ToolPage template (development only)
   components/         Shared components made from the primitives
@@ -188,6 +190,13 @@ export function MergePdf() {
 - Never send a file name, a message, an exact size or anything about the person. The functions there take a tool and numbers only. Keep it so, and list a new event in `analytics/README.md`.
 - Don't add Umami's own script: it sends far more than we want.
 - The site has no cookie banner. So set no cookies, and save nothing on the device to recognize someone. `lib/cookie-free.test.ts` checks the web and Go code. If it fails, ask before changing its lists.
+
+### Costs
+
+- Build a tool in the browser if it can run there. If it needs the server, say why in `docs/ARCHITECTURE.md` section 2.6.1.
+- Serve engines and WASM files from a folder with their version in its name, with the one-year rule in `next.config.ts`, and load them from `NEXT_PUBLIC_ASSETS_URL` (see `lib/pdf/read-pdf.ts`). Never set `assetPrefix`: it stops our Web Workers.
+- The status page has no login, only `ADMIN_KEY`. Send the key only in a header, and never save or log it. The page shows counts, never a job or a visitor.
+- New jobs are counted by `jobs.Store.Enqueue`. A new server tool needs nothing.
 
 ### Tool engines
 

@@ -19,7 +19,7 @@ import (
 // file on the local disk, so this also limits the disk space.
 const maxUploads = 20
 
-// Server has what the handlers need. Set every field.
+// Server has what the handlers need. Set every field up to AdminKey.
 type Server struct {
 	Jobs    *jobs.Store
 	Storage storage.Store
@@ -41,6 +41,12 @@ type Server struct {
 	ReadRate       config.Rate
 	AllowedOrigins []string
 	TrustedProxies []netip.Prefix
+	// AdminKey opens the status page. Empty turns it off.
+	AdminKey string
+	// The limits that send an alert, to show them on the status page.
+	AlertJobs    int64
+	AlertAISpend int64
+	AlertsOn     bool
 }
 
 // Handler returns the API's HTTP handler.
@@ -59,6 +65,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /jobs/{id}", read(s.handleGetJob))
 	mux.HandleFunc("GET /jobs/{id}/download", read(s.handleDownload))
 	mux.HandleFunc("DELETE /jobs/{id}", read(s.handleDelete))
+	if s.AdminKey != "" {
+		mux.HandleFunc("GET /admin/status", s.limitRate("admin", adminRate, rateKey, s.handleStatus))
+	}
 	return s.allowOrigins(mux)
 }
 

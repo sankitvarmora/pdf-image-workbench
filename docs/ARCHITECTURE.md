@@ -195,6 +195,16 @@ All licences must be re-checked by the licence CI job (§3.3) whenever versions 
 | ID card to one page | V1 | 🖥️ | Two captures → auto-crop → place on one A4 | OpenCV.js, pdf-lib |
 | High-accuracy OCR + tables → Excel | V2 | ☁️ | PaddleOCR PP-OCR + PP-Structure → excelize | PaddleOCR (Apache-2.0), excelize (BSD-3) |
 
+### 2.6.1 Can the server tools move to the browser?
+
+Checked in December 2026. Every other live tool runs in the browser already.
+
+| Tool on our server | Can it move? | Why |
+|---|---|---|
+| OCR PDF | **Yes**, for small files | The same Tesseract exists as WASM (tesseract.js, Apache-2.0). It is slower on phones, and each person downloads the engine and the language data once. Keep the server for long scans. This is the best next step to save cost, because OCR jobs take the most processor time |
+| Word, Excel and PowerPoint to PDF | Not well | LibreOffice exists as WASM, but it is far over our budget of 3 MB per engine, and needs more memory than many phones give a page. Smaller libraries lose the layout, which is the point of the tool |
+| PDF to Word | Undecided | Same engine, so the same problem. A simple version that keeps only text and pictures could run in the browser. Part of ADR-1 |
+
 ### 2.7 AI tools
 
 **No feature may need an LLM** (decided December 2026). That rules out summaries, chat, translation, question generation, smart renaming and invoice extraction. The AI category holds only Extract text, Remove background and Upscale image, which use the engines in this section.
@@ -412,6 +422,7 @@ Base: `https://api.<domain>/v1`. JSON over HTTPS. There is no login, and no cook
 
 | Method | Path | Purpose | Release |
 |---|---|---|---|
+| GET | `/admin/status` | Counts for the owner's status page (§11.1). Needs `ADMIN_KEY`, and doesn't exist without it | Built |
 | POST | `/jobs` | JSON with `tool`, `options`, `files` (the size of each) and `botToken` → every limit and the bot check, before anything is uploaded → `201 {id, token, tool, status, progress, expiresAt}` | Built |
 | POST | `/jobs/{id}/files` | A form with the `files`, started within 1 minute → type checks → stores the files, queues the job → `202` | Built |
 | GET | `/jobs/{id}` | Status (`reserved`, `uploading`, `queued`, `running`, `done`, `failed`), progress %, `error {code, file, message}` | Built |
@@ -421,7 +432,7 @@ Base: `https://api.<domain>/v1`. JSON over HTTPS. There is no login, and no cook
 
 - The paths have no `/v1` yet. `api/README.md` has examples and the error codes.
 - A wrong token, an unknown job and an expired job all answer 404, so nobody can find out which jobs exist.
-- Server tools: `word-to-pdf`, `excel-to-pdf`, `powerpoint-to-pdf`, `pdf-to-word`, `ocr-pdf`, and `merge-pdf` as the fallback in §2.3. The website uses all but the last.
+- Server tools: `word-to-pdf`, `excel-to-pdf`, `powerpoint-to-pdf`, `pdf-to-word`, `ocr-pdf`, and `merge-pdf` to try the service with. The website merges in the browser, so `merge-pdf` is off unless `SERVER_MERGE_PDF=true`, and production needs no `go` worker.
 
 ---
 
@@ -601,15 +612,48 @@ Rough estimates in USD (₹ at ~₹88/$). They are based on published starting p
 
 **Cost levers:** keep tools local (the biggest lever); serve engines from R2, not Vercel; queue server jobs at peak instead of scaling.
 
+### 10.3 Caching and the CDN
+
+| Files | `Cache-Control` | Set by |
+|---|---|---|
+| `/_next/static/*`: our scripts, styles, fonts | 1 year, `immutable` | Next.js. Names change with the contents |
+| `/pdfjs/<version>/*`: PDF.js, its WASM decoders and fonts | 1 year, `immutable` | `web/next.config.ts` |
+| `/og/*`, `/samples/*` | 1 day, then up to a week while a new copy loads | `web/next.config.ts` |
+| A file that doesn't exist | Not kept, so a CDN never remembers a 404 during a deploy | Next.js |
+
+Vercel's own CDN follows these headers without any setup. To take the large files off its bandwidth bill, put Cloudflare in front of them:
+
+1. Add `assets.<domain>` in Cloudflare with the proxy on, and with the website as its origin. Cloudflare then gets each file from the site once. Nothing has to be uploaded.
+2. Add a Cache Rule for that host and `/pdfjs/*`: **Eligible for cache**, and keep the origin's cache time. Without it, Cloudflare goes by the file extension and can leave out `.wasm`, `.mjs` and `.bcmap`.
+3. Block every other path on that host, so the pages don't exist twice.
+4. Build the site with `NEXT_PUBLIC_ASSETS_URL=https://assets.<domain>`.
+5. Check it: ask twice for `/pdfjs/<version>/wasm/openjpeg.wasm` with `curl -I`. The second answer must say `cf-cache-status: HIT`.
+
+- Put new engines in a folder with their version in its name, add them to the first rule in `next.config.ts`, and load them from `NEXT_PUBLIC_ASSETS_URL` too.
+- **Never set Next.js's `assetPrefix`.** Browsers don't start a Web Worker from another address, so Merge and Compress stop working. We tried it.
+- Don't let a CDN keep the pages themselves, unless each deploy clears it. Next.js marks them to be kept for a year.
+
 ---
 
 ## 11. Observability and testing
 
 - **Real-user monitoring:** Core Web Vitals by device class; per-tool success rate, duration and engine fallback rate (no file data).
 - **Server:** request latency, queue depth, job duration per tool, object-age alert (> 2 h), LibreOffice crash rate.
+- **Status page and alerts:** §11.1.
 - **Golden-file tests:** each engine runs against `tests/fixtures/golden` (encrypted, broken, scanned, Devanagari, 500-page, huge-image PDFs) in CI with Playwright (real Chromium/WebKit).
 - **Performance budgets in CI:** initial JS ≤ 200 KB gzip per tool page; Lighthouse CI for LCP/CLS on a throttled mobile profile.
 - **Privacy test:** no non-asset network calls during local processing (§4.5).
+
+### 11.1 Status page and alerts
+
+`/admin` on the website is for the owner. It shows jobs per day for up to 30 days, the queues, the storage used, and AI spend this month.
+
+- **One key, no login.** The API compares `ADMIN_KEY` with the `Authorization` header, and allows 20 tries a minute from one address. Without the setting, the endpoint answers 404. The browser keeps the key only in memory, so you type it again on each visit. It is never in an address or a log.
+- **Numbers only.** Counts per day and tool. No jobs, files or visitors.
+- **Alerts** go to one Telegram chat, when a day reaches `ALERT_JOBS_PER_DAY` or a month reaches `ALERT_AI_SPEND_INR`. The API checks every minute, sends one message a day (one a month for AI), and tries again if it couldn't send. An alert stops nothing: `MAX_QUEUE` and the limits in §9.1 do that.
+- **Days start at midnight in India.**
+- **The counts live in Redis, which keeps nothing on disk** (§8.2). After a restart they begin again at 0, and the page says since when it counts. We don't turn on saving, because the same Redis holds visitors' addresses for the rate limits.
+- **AI spend is always ₹0 now**, because no tool uses a paid AI service (D9). `Store.AddAISpend` is where a cost would be recorded. Before that is ever used, keep the sums in a database, or a restart loses them.
 
 ---
 

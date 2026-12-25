@@ -43,6 +43,13 @@ services:
       MAX_RUNNING_JOBS: ${MAX_RUNNING_JOBS:-3}
       # Empty turns the bot check off.
       TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
+      # The website merges in the browser. Here it is the simplest tool to try the service with.
+      SERVER_MERGE_PDF: 'true'
+      # Opens http://localhost:3000/admin. Only for local use.
+      ADMIN_KEY: ${ADMIN_KEY:-local-admin-key-for-this-computer}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      ALERT_JOBS_PER_DAY: ${ALERT_JOBS_PER_DAY:-1000}
     mem_limit: 512m
 
   worker:

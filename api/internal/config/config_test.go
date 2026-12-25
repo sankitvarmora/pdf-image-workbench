@@ -28,6 +28,10 @@ func TestLoadRejectsBadValues(t *testing.T) {
 		{"JOB_TIMEOUT", "-1s"},
 		{"MAX_RUNNING_JOBS", "none"},
 		{"TRUSTED_PROXIES", "10.0.0.0"},
+		{"ADMIN_KEY", "too-short"},
+		{"TELEGRAM_BOT_TOKEN", "without-a-chat"},
+		{"TELEGRAM_CHAT_ID", "1"},
+		{"ALERT_JOBS_PER_DAY", "0"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name+"="+tt.value, func(t *testing.T) {

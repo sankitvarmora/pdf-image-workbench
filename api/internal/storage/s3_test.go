@@ -67,6 +67,9 @@ func TestS3(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	if usage, err := store.Usage(ctx, job.Prefix()); err != nil || usage != (Usage{Files: 2, Bytes: 14}) {
+		t.Errorf("Usage = %+v, %v, want 2 files and 14 bytes", usage, err)
+	}
 	var got bytes.Buffer
 	if err := store.Get(ctx, job.InputKey(0), &got); err != nil || got.String() != "content" {
 		t.Errorf("Get = %q, %v", got.String(), err)

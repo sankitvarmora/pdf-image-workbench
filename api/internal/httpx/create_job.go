@@ -199,17 +199,12 @@ func (s *Server) refuse(w http.ResponseWriter, r *http.Request, action string, e
 
 // checkQueue refuses a job that would wait too long.
 func (s *Server) checkQueue(ctx context.Context, tool tools.Tool) error {
-	engines := map[string]int64{}
-	for _, other := range s.Tools {
-		engines[other.Engine] = 0
+	engines, err := s.queueLengths(ctx)
+	if err != nil {
+		return err
 	}
 	total := int64(0)
-	for engine := range engines {
-		waiting, err := s.Jobs.QueueLength(ctx, engine)
-		if err != nil {
-			return err
-		}
-		engines[engine] = waiting
+	for _, waiting := range engines {
 		total += waiting
 	}
 	own := engines[tool.Engine]
@@ -218,6 +213,22 @@ func (s *Server) checkQueue(ctx context.Context, tool tools.Tool) error {
 		return problemBusy
 	}
 	return nil
+}
+
+// queueLengths counts the waiting jobs, by engine.
+func (s *Server) queueLengths(ctx context.Context) (map[string]int64, error) {
+	engines := map[string]int64{}
+	for _, tool := range s.Tools {
+		engines[tool.Engine] = 0
+	}
+	for engine := range engines {
+		waiting, err := s.Jobs.QueueLength(ctx, engine)
+		if err != nil {
+			return nil, err
+		}
+		engines[engine] = waiting
+	}
+	return engines, nil
 }
 
 // readFiles checks and stores the files. There must be as many as announced.

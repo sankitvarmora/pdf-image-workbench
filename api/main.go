@@ -13,6 +13,7 @@ import (
 
 	"github.com/redis/go-redis/v9"
 
+	"github.com/sankitvarmora/pdf-image-workbench/api/internal/alert"
 	"github.com/sankitvarmora/pdf-image-workbench/api/internal/botcheck"
 	"github.com/sankitvarmora/pdf-image-workbench/api/internal/config"
 	"github.com/sankitvarmora/pdf-image-workbench/api/internal/httpx"
@@ -54,11 +55,31 @@ func run() error {
 		slog.Warn("bot check is off, set TURNSTILE_SECRET_KEY to turn it on")
 	}
 
+	offered := tools.All()
+	if !cfg.ServerMerge {
+		// The website merges in the browser, which costs us nothing.
+		delete(offered, tools.MergePDF.Slug)
+	}
+	store := jobs.NewStore(client, time.Now)
+
+	alertsOn := cfg.Alerts.TelegramToken != ""
+	if alertsOn {
+		watcher := alert.Watcher{
+			Jobs:       store,
+			Send:       alert.NewTelegram(cfg.Alerts.TelegramToken, cfg.Alerts.TelegramChat).Send,
+			JobsPerDay: cfg.Alerts.JobsPerDay,
+			AISpendINR: cfg.Alerts.AISpendINR,
+		}
+		go watcher.Run(ctx)
+	} else {
+		slog.Warn("alerts are off, set TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID to turn them on")
+	}
+
 	api := &httpx.Server{
-		Jobs:           jobs.NewStore(client, time.Now),
+		Jobs:           store,
 		Storage:        files,
 		Bots:           bots,
-		Tools:          tools.All(),
+		Tools:          offered,
 		Now:            time.Now,
 		Limits:         cfg.Limits,
 		FileTTL:        cfg.FileTTL,
@@ -71,6 +92,10 @@ func run() error {
 		ReadRate:       cfg.ReadRate,
 		AllowedOrigins: cfg.AllowedOrigins,
 		TrustedProxies: cfg.TrustedProxies,
+		AdminKey:       cfg.AdminKey,
+		AlertJobs:      cfg.Alerts.JobsPerDay,
+		AlertAISpend:   cfg.Alerts.AISpendINR,
+		AlertsOn:       alertsOn,
 	}
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,

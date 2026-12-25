@@ -58,7 +58,7 @@ curl -X DELETE -H "Authorization: Bearer $TOKEN" localhost:8080/jobs/$ID
 
 | Tool | Files | Options |
 |---|---|---|
-| `merge-pdf` | 2 to 20 PDFs | none |
+| `merge-pdf` | 2 to 20 PDFs | none. Off unless `SERVER_MERGE_PDF=true`, which `docker-compose.yml` sets |
 | `word-to-pdf` | 1 DOCX or DOC | none |
 | `excel-to-pdf` | 1 XLSX or XLS | none |
 | `powerpoint-to-pdf` | 1 PPTX or PPT | none |
@@ -88,6 +88,7 @@ A refused request gets problem JSON (RFC 9457) with a `code` for programs and a 
 | Status | `code` |
 |---|---|
 | 400 | `invalid_request`, `invalid_form`, `unknown_tool`, `invalid_options`, `too_few_files`, `empty_file`, `upload_stopped` |
+| 401 | `wrong_key`, only from the status page |
 | 403 | `bot_check_failed` |
 | 404 | `job_not_found`: wrong id, wrong token, or older than 1 hour |
 | 409 | `job_not_done`, `already_uploaded` |
@@ -112,6 +113,26 @@ Set both or neither. With only the secret key, every upload is refused.
 
 To try it on your computer, use Cloudflare's test keys, which always pass: site key `1x00000000000000000000BB`, secret key `1x0000000000000000000000000000000AA`.
 
+## Status page and alerts
+
+The page is `/admin` on the website. Make a key, and set it as `ADMIN_KEY` here:
+
+```bash
+openssl rand -hex 32
+```
+
+With `docker compose`, the key is `local-admin-key-for-this-computer`.
+
+To get the alerts on Telegram:
+
+1. In Telegram, write to **@BotFather**, send `/newbot`, and copy the token. Treat it like a password.
+2. Send your new bot any message, so it may write to you.
+3. Open `https://api.telegram.org/bot<token>/getUpdates` and copy the number after `"chat":{"id":`.
+4. Set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` here, and your own `ALERT_JOBS_PER_DAY`.
+5. To test it, set `ALERT_JOBS_PER_DAY=1` and convert a file. The message comes within a minute. If not, the API's log says why.
+
+What the numbers mean and when they start again: [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md), section 11.1.
+
 ## Settings
 
 [.env.example](.env.example) lists them all. File size, file count and page limits come from `web/src/config/limits.ts`.
@@ -120,6 +141,8 @@ Before production:
 
 - Set `TRUSTED_PROXIES`, or all visitors behind the load balancer share one address: 3 jobs at a time for everyone together.
 - Set both Turnstile keys. Without them, there is no bot check, and the API says so in its log when it starts.
+- Set `ADMIN_KEY` and the Telegram settings, or nobody hears of a costly day.
+- Leave out the `go` worker. It only runs `merge-pdf`, which is off.
 - Set `CLAMD_ADDR`. Without it, files aren't scanned.
 - Allow `GET` from the website in the bucket's CORS rules. The browser downloads results from there.
 - Set `ALLOWED_ORIGINS` here, and `NEXT_PUBLIC_API_URL` when you build the website.

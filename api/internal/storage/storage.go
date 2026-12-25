@@ -23,10 +23,18 @@ type Store interface {
 	Get(ctx context.Context, key string, to io.Writer) error
 	// List returns every key that starts with the prefix.
 	List(ctx context.Context, prefix string) ([]string, error)
+	// Usage adds up the files whose key starts with the prefix.
+	Usage(ctx context.Context, prefix string) (Usage, error)
 	// Delete removes the keys. A key that doesn't exist is not an error.
 	Delete(ctx context.Context, keys []string) error
 	// SignedURL lets anyone who has it download the file, under this name, until it ends.
 	SignedURL(ctx context.Context, key, fileName string, ttl time.Duration) (string, error)
+}
+
+// Usage is how much space files take.
+type Usage struct {
+	Files int64 `json:"files"`
+	Bytes int64 `json:"bytes"`
 }
 
 // DeletePrefix removes every file whose key starts with the prefix.
@@ -104,17 +112,32 @@ func (s *S3) Get(ctx context.Context, key string, to io.Writer) error {
 // List implements Store.
 func (s *S3) List(ctx context.Context, prefix string) ([]string, error) {
 	var keys []string
+	err := s.each(ctx, prefix, func(object minio.ObjectInfo) { keys = append(keys, object.Key) })
+	return keys, err
+}
+
+// Usage implements Store.
+func (s *S3) Usage(ctx context.Context, prefix string) (Usage, error) {
+	var usage Usage
+	err := s.each(ctx, prefix, func(object minio.ObjectInfo) {
+		usage.Files++
+		usage.Bytes += object.Size
+	})
+	return usage, err
+}
+
+func (s *S3) each(ctx context.Context, prefix string, do func(minio.ObjectInfo)) error {
 	options := minio.ListObjectsOptions{Prefix: prefix, Recursive: true}
 	for object := range s.client.ListObjects(ctx, s.bucket, options) {
 		if object.Err != nil {
-			return nil, object.Err
+			return object.Err
 		}
 		// Some services also list empty folders.
 		if !strings.HasSuffix(object.Key, "/") {
-			keys = append(keys, object.Key)
+			do(object)
 		}
 	}
-	return keys, ctx.Err()
+	return ctx.Err()
 }
 
 // Delete implements Store.

@@ -13,6 +13,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/sankitvarmora/pdf-image-workbench/api/internal/storage"
 )
 
 // Memory keeps files in memory. It serves its signed URLs from a local server.
@@ -93,6 +95,20 @@ func (m *Memory) List(_ context.Context, prefix string) ([]string, error) {
 	}
 	slices.Sort(keys)
 	return keys, m.err
+}
+
+// Usage implements storage.Store.
+func (m *Memory) Usage(_ context.Context, prefix string) (storage.Usage, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var usage storage.Usage
+	for key, content := range m.files {
+		if strings.HasPrefix(key, prefix) {
+			usage.Files++
+			usage.Bytes += int64(len(content))
+		}
+	}
+	return usage, m.err
 }
 
 // Delete implements storage.Store.
